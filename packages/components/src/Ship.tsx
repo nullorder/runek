@@ -9,6 +9,7 @@ import { useMaterials, useWorld, type WorldComponentProps } from '@runek/core'
 import { useEffect, useMemo } from 'react'
 import { BoxGeometry, Color, DoubleSide, Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import { Flag } from './Flag'
+import { Ladder } from './Ladder'
 import { buildBulkhead, buildDeck, bulkheads, deckBeams, deckHulls, shipDecks } from './ship/decks'
 import { Furnishing, Stairs } from './ship/Furnishing'
 import {
@@ -19,7 +20,7 @@ import {
   hammockLayout,
   lanternLayout,
 } from './ship/fittings'
-import { buildHull, gangwayGap, hullCollider } from './ship/hull'
+import { buildHull, entryGap, type Gap, gangwayGap, hullCollider } from './ship/hull'
 import { MeshBuilder, type V3 } from './ship/mesh'
 import {
   Anchors,
@@ -43,6 +44,7 @@ import { Rig } from './ship/Rig'
 import { rigLayout, type SailPlan } from './ship/rigging'
 import {
   gangwayReach,
+  halfBreadth,
   innerBreadth,
   LEVEL,
   type ShipLayout,
@@ -70,6 +72,9 @@ export interface ShipProps extends WorldComponentProps {
   /** How far below the main deck the plank's shore end sits, in units: a dock deck's height
    *  under the main deck (which stands 4.8 above the waterline). */
   gangwayDrop?: number
+  /** Hang a rope boarding ladder down the side across from the gangway, from an entry port in
+   *  the bulwark to under the waterline, so a swimmer can climb aboard. */
+  ladder?: boolean
   /** Fit out the cabin, crew quarters, mess and hold with furniture and cargo. */
   furnish?: boolean
   /** Hang lit lanterns below decks and on the stern. */
@@ -124,6 +129,23 @@ function rails(lay: ShipLayout): Rail[] {
   return out
 }
 
+/** Where the boarding ladder hangs on `side` at `z`: from under the waterline, standing off the
+ *  hull's widest, up to the main deck's edge at the entry port. */
+function boardingLadder(shape: ReturnType<typeof shipShape>, z: number, side: number) {
+  const footY = -1.3
+  const out = (y: number, proud: number) => halfBreadth(shape, z, y) + proud
+  const foot = out(0, 0.12)
+  const head = out(LEVEL.main, 0.04)
+  const rise = LEVEL.main - footY
+  const back = foot - head
+  return {
+    foot: [side * foot, footY, z] as V3,
+    yaw: side > 0 ? Math.PI / 2 : -Math.PI / 2,
+    height: Math.hypot(rise, back),
+    lean: Math.atan2(back, rise),
+  }
+}
+
 /**
  * A big three-masted sailing ship you can board and walk through. A plank runs up from the dock
  * to the waist; hatches drop to the gun deck (a cannon at every port, hammocks slung forward, a
@@ -145,6 +167,7 @@ export function Ship({
   guns = 8,
   gangway = 'starboard',
   gangwayDrop = 3.8,
+  ladder = true,
   furnish = true,
   lanterns = true,
   flag = true,
@@ -185,7 +208,17 @@ export function Ship({
   const side = gangway === 'port' ? 1 : -1
   const lay = useMemo(() => shipLayout(shape, side), [shape, side])
   const open = gangway !== 'none'
-  const gap = useMemo(() => gangwayGap(lay, open), [lay, open])
+  const gap = useMemo(() => {
+    const gaps: Gap[] = []
+    const plank = gangwayGap(lay, open)
+    if (plank) gaps.push(plank)
+    if (ladder) gaps.push(entryGap(lay, -side as 1 | -1))
+    return gaps
+  }, [lay, open, ladder, side])
+  const boarding = useMemo(
+    () => (ladder ? boardingLadder(shape, lay.gangway.z, -side) : null),
+    [ladder, shape, lay, side],
+  )
   const rig = useMemo(() => rigLayout(lay, masts), [lay, masts])
   const mastZ = useMemo(() => {
     const z = (k: string) => rig.masts.find((mt) => mt.key === k)?.z ?? null
@@ -304,6 +337,19 @@ export function Ship({
 
   return (
     <group position={position} rotation={rotation}>
+      {boarding && (
+        <Ladder
+          position={at(boarding.foot)}
+          rotation={[0, boarding.yaw, 0]}
+          seed={seed}
+          height={boarding.height}
+          lean={boarding.lean}
+          width={0.5}
+          rung={0.32}
+          kind="rope"
+          collider={collider}
+        />
+      )}
       <group scale={U}>
         {solid ? (
           <RigidBody type="fixed" colliders={false}>

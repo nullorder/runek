@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import type { BuildWorkerFactory } from './build-worker'
 import { GroundContext } from './context'
 import { createGroundIndex, type GroundIndex } from './ground'
 import { World, type WorldProps } from './World'
@@ -24,6 +25,8 @@ export interface WorldRendererProps
   registry: ComponentRegistry
   /** Override the world file's `stream` (e.g. `false` to mount everything while authoring). */
   stream?: WorldData['stream']
+  /** Run a streamed world's component builds in a worker (see `WorldNodes`). */
+  buildWorker?: BuildWorkerFactory
 }
 
 /** The world's ground index, rebuilt when the data changes, with its warnings logged once. */
@@ -36,7 +39,13 @@ export function useGroundIndex(data: WorldData, registry: ComponentRegistry): Gr
 }
 
 /** Render a `WorldData` object inside a `<World>`, resolving each node via the registry. */
-export function WorldRenderer({ data, registry, stream, ...worldProps }: WorldRendererProps) {
+export function WorldRenderer({
+  data,
+  registry,
+  stream,
+  buildWorker,
+  ...worldProps
+}: WorldRendererProps) {
   const ground = useGroundIndex(data, registry)
   return (
     <>
@@ -60,6 +69,7 @@ export function WorldRenderer({ data, registry, stream, ...worldProps }: WorldRe
             registry={registry}
             ground={ground}
             stream={stream ?? data.stream}
+            buildWorker={buildWorker}
           />
         </GroundContext.Provider>
       </World>

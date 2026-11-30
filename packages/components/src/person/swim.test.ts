@@ -13,12 +13,15 @@ import { type BoneName, shapeFigure } from './shape'
 import { resolveFigure } from './spec'
 import {
   divePitch,
+  ladderPose,
   STROKE_TRIM,
   STROKES,
   type Stroke,
   SWIM_PIVOT,
   strokeFor,
   strokePose,
+  styleHabit,
+  swimHabit,
 } from './swim'
 
 const rigFor = (props: Parameters<typeof resolveFigure>[0]) => {
@@ -88,8 +91,8 @@ describe('strokes', () => {
     }
   })
 
-  it('keep breaststroke, the streamline and the pull under water the same on both sides', () => {
-    for (const stroke of ['breast', 'streamline', 'under'] as const) {
+  it('keep breaststroke, butterfly, the float, the streamline and the pull under the same on both sides', () => {
+    for (const stroke of ['breast', 'streamline', 'under', 'float', 'fly'] as const) {
       for (const phase of [0, 1.9, 3.1, 4.4]) {
         const p = pose(stroke, phase)
         for (const [left, right] of SIDES) same(mirrored(p.rotations[left]), p.rotations[right])
@@ -261,5 +264,98 @@ describe('divePitch', () => {
     // Never past straight down, never back to standing.
     expect(divePitch(0, -20)).toBeLessThan(Math.PI)
     expect(divePitch(0, 20)).toBeGreaterThan(0)
+  })
+})
+
+describe('habits and styles', () => {
+  it('give every seed the same habit every time, and some variety across seeds', () => {
+    expect(swimHabit(5)).toEqual(swimHabit(5))
+    const seen = { slow: new Set<Stroke>(), fast: new Set<Stroke>(), still: new Set<Stroke>() }
+    for (let seed = 1; seed < 200; seed++) {
+      const h = swimHabit(seed)
+      seen.slow.add(h.slow)
+      seen.fast.add(h.fast)
+      seen.still.add(h.still)
+    }
+    expect([...seen.slow].sort()).toEqual(['back', 'breast', 'paddle'])
+    expect([...seen.fast].sort()).toEqual(['crawl', 'fly'])
+    expect([...seen.still].sort()).toEqual(['float', 'tread'])
+  })
+
+  it('swim a habit by speed: still, slow, and flat out', () => {
+    const habit = { slow: 'paddle', fast: 'fly', still: 'float' } as const
+    expect(strokeFor(0.1, 'tread', habit)).toBe('float')
+    expect(strokeFor(1, 'float', habit)).toBe('paddle')
+    expect(strokeFor(2.2, 'paddle', habit)).toBe('fly')
+    // Holds the fast stroke a little under where it took it up.
+    expect(strokeFor(1.8, 'fly', habit)).toBe('fly')
+    expect(strokeFor(1.5, 'fly', habit)).toBe('paddle')
+  })
+
+  it('let a style override the habit', () => {
+    const habit = swimHabit(1)
+    expect(styleHabit('auto', habit)).toBe(habit)
+    expect(styleHabit('crawl', habit)).toEqual({ slow: 'crawl', fast: 'crawl', still: 'tread' })
+    expect(styleHabit('float', habit)).toEqual({ slow: 'back', fast: 'back', still: 'float' })
+  })
+
+  it('lie the backstroke and the float on the back, head first', () => {
+    expect(STROKE_TRIM.back.roll).toBeCloseTo(Math.PI)
+    expect(STROKE_TRIM.float.roll).toBeCloseTo(Math.PI)
+    expect(STROKE_TRIM.crawl.roll ?? 0).toBe(0)
+    expect(STROKE_TRIM.back.pitch).toBeGreaterThan(1.2)
+  })
+
+  it('swing the backstroke arms half a cycle apart', () => {
+    for (const phase of [0.4, 1.7, 3.6, 5.2]) {
+      const left = segment(slim, 'back', phase, 'upperArm.L', 'foreArm.L')
+      const right = segment(slim, 'back', phase + Math.PI, 'upperArm.R', 'foreArm.R')
+      expect(left.y).toBeCloseTo(right.y, 2)
+      expect(left.z).toBeCloseTo(right.z, 2)
+    }
+  })
+})
+
+describe('ladderPose', () => {
+  const ladder = (phase: number) => {
+    const out = createHumanoidPose()
+    ladderPose(phase, out)
+    return out
+  }
+  /** A bone's joint on the rig in the ladder pose, as a part of the figure's height. */
+  const joint = (rig: typeof slim, phase: number, bone: BoneName) => {
+    for (const b of Object.values(rig.bones)) b.quaternion.identity()
+    applyPose(rig, ladder(phase))
+    rig.group.updateMatrixWorld(true)
+    return rig.bones[bone].getWorldPosition(new Vector3()).divideScalar(rig.height)
+  }
+
+  it('is whole rotations, and a cycle', () => {
+    for (let i = 0; i < 24; i++) {
+      const p = ladder((i / 24) * TURN)
+      for (const name of HUMANOID_BONES) expect(p.rotations[name].length()).toBeCloseTo(1, 6)
+    }
+    const a = ladder(1.1)
+    const b = ladder(1.1 + TURN)
+    for (const name of HUMANOID_BONES) same(a.rotations[name], b.rotations[name])
+  })
+
+  it('puts the hands on the rungs ahead of the chest, one higher than the other', () => {
+    for (const rig of [slim, stocky]) {
+      const left = joint(rig, Math.PI / 2, 'hand.L')
+      const right = joint(rig, Math.PI / 2, 'hand.R')
+      expect(left.z).toBeGreaterThan(0.12)
+      expect(right.z).toBeGreaterThan(0.12)
+      expect(left.y).toBeGreaterThan(right.y + 0.08)
+      // Above the shoulders, as on a ladder.
+      expect(right.y).toBeGreaterThan(0.75)
+    }
+  })
+
+  it('brings the foot up opposite the hand that goes up', () => {
+    const left = joint(slim, Math.PI / 2, 'foot.L')
+    const right = joint(slim, Math.PI / 2, 'foot.R')
+    expect(right.y).toBeGreaterThan(left.y + 0.08)
+    expect(left.z).toBeGreaterThan(0.05)
   })
 })

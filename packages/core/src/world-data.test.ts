@@ -125,6 +125,28 @@ describe('world-data', () => {
         i.path.join('.'),
       ),
     ).toEqual(['stream'])
+    expect(
+      parseWorld('{"version":1,"stream":{"lod":0,"budget":300,"instance":false},"nodes":[]}')
+        .stream,
+    ).toEqual({ lod: 0, budget: 300, instance: false })
+  })
+
+  it('warns about a composite without bounds in a streamed world (#64)', () => {
+    const composite = (bounds?: [number, number, number]) => ({
+      kind: 'composite' as const,
+      props: {},
+      ...(bounds && { bounds }),
+    })
+    const schema = { Block: composite(), House: composite([10, 6, 8]) }
+    const nodes = [
+      { type: 'Block' },
+      { type: 'House' },
+      { type: 'Group', children: [{ type: 'Block' }] },
+    ]
+    const paths = (world: object) =>
+      validateWorld({ version: 1, ...world, nodes }, schema).map((i) => i.path.join('.'))
+    expect(paths({ stream: true })).toEqual(['nodes.0.type'])
+    expect(paths({})).toEqual([])
   })
 
   it('takes one fallback font or a list (#66)', () => {

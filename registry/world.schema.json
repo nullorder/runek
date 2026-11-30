@@ -219,7 +219,7 @@
       "additionalProperties": false
     },
     "stream": {
-      "description": "Mount only the nodes near the viewer, for dense worlds: true, or { radius, cell } in units.",
+      "description": "Mount only the nodes near the viewer, for dense worlds: true, or { radius, cell, build, lod, budget, instance }.",
       "anyOf": [
         {
           "type": "boolean"
@@ -241,6 +241,22 @@
               "type": "boolean",
               "default": true,
               "description": "Mount components that have a build function without React."
+            },
+            "lod": {
+              "type": "number",
+              "minimum": 0,
+              "default": 1,
+              "description": "Stretch components' declared LOD distances by this much; 0 draws everything at full detail."
+            },
+            "budget": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The most built nodes drawn at full detail, nearest first; the rest draw a simple tier where offered."
+            },
+            "instance": {
+              "type": "boolean",
+              "default": true,
+              "description": "Draw identical built parts across nodes as one instanced mesh per cell."
             }
           },
           "additionalProperties": false
@@ -3860,6 +3876,11 @@
           ],
           "description": "Deck color; defaults to the world palette's `wood`."
         },
+        "ladder": {
+          "type": "boolean",
+          "description": "A steel ladder down the seaward end into the water, so a swimmer can climb back up.",
+          "default": true
+        },
         "position": {
           "type": "array",
           "prefixItems": [
@@ -5772,6 +5793,108 @@
       },
       "additionalProperties": false
     },
+    "props.Ladder": {
+      "description": "A climbable ladder (steel, timber or rope): the Player takes hold by pushing at it, climbs, and steps over its head onto the landing behind; one reaching into water is climbed out of it. Instanced rungs, one slab collider.",
+      "type": "object",
+      "properties": {
+        "height": {
+          "type": "number",
+          "description": "From the foot to the head, along the rails, in units: the head is where a climber steps off\nonto the landing behind it.",
+          "default": 3
+        },
+        "width": {
+          "type": "number",
+          "description": "Between the rails, in units.",
+          "default": 0.5
+        },
+        "rung": {
+          "type": "number",
+          "description": "From one rung to the next, in units.",
+          "default": 0.3
+        },
+        "lean": {
+          "type": "number",
+          "description": "How far the head leans back from upright, in radians, toward local −Z (a ladder propped\nagainst a wall). 0 stands it upright, as one fixed to a wall or a hull.",
+          "default": 0
+        },
+        "rails": {
+          "type": "number",
+          "description": "How far the rails rise over the head, in units: handholds for stepping off and on.",
+          "default": 0
+        },
+        "kind": {
+          "enum": [
+            "metal",
+            "wood",
+            "rope"
+          ],
+          "description": "Steel tube, timber, or rope sides with wooden rungs.",
+          "default": "metal"
+        },
+        "color": {
+          "type": "string",
+          "examples": [
+            "#7a5a40"
+          ],
+          "description": "Rails and rungs; defaults to the world palette's `metal` or `wood`."
+        },
+        "collider": {
+          "type": "boolean",
+          "description": "Solid, so it stands in the way. The ladder can be climbed either way.",
+          "default": true
+        },
+        "position": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Position [x, y, z] in units (1 unit = 1 m, Y-up).",
+          "default": [
+            0,
+            0,
+            0
+          ]
+        },
+        "rotation": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Euler rotation [x, y, z] in radians.",
+          "default": [
+            0,
+            0,
+            0
+          ]
+        },
+        "seed": {
+          "type": "number",
+          "description": "Seed for the deterministic variation: same seed, same result.",
+          "default": 1
+        }
+      },
+      "additionalProperties": false
+    },
     "props.Lake": {
       "description": "Procedural animated-shader water surface (no textures); place its surface at or below ground level. A Player or a Person swims in it where the ground under it leaves the water over half their height, and it is drawn from below for a swimmer who goes under.",
       "type": "object",
@@ -7572,6 +7695,19 @@
           "description": "Swim in open water (an `Ocean`, a `Lake`, a `Pool`): where the water is over half its\nheight a standing figure treads water at the surface, and a walking one swims that stretch\nof its route. False keeps it on its feet under the water (a diver on the seabed, a figure in\na hull below the waterline). A `Player`'s body swims when the `Player` does.",
           "default": true
         },
+        "stroke": {
+          "enum": [
+            "paddle",
+            "auto",
+            "breast",
+            "crawl",
+            "back",
+            "fly",
+            "float"
+          ],
+          "description": "What it swims. `auto`, its seeded habit: most swim breaststroke and a crawl when hurried\nand tread water when still; some dog paddle or swim backstroke, some swim butterfly flat\nout, some lie back and float. A stroke swims that one whenever it moves; `float` lies on its\nback, still or swimming backstroke.",
+          "default": "auto"
+        },
         "idle": {
           "type": "boolean",
           "description": "Breathing, weight shift, and blinking.",
@@ -8511,6 +8647,16 @@
           "type": "number",
           "description": "Top swimming speed while the `run` key is held, in meters per second: a front crawl on a\n`Person` body. Never faster than `sprintSpeed`.",
           "default": 2.6
+        },
+        "climb": {
+          "type": "boolean",
+          "description": "Climb ladders (a `Ladder`, a `Ship`'s side): push at one to take hold, push at it to climb\nand away to go down, the jump key to let go; at its head the avatar steps over onto the\nlanding behind. A jump at a wall whose top comes within reach of the hands pulls the avatar\nup onto it. False leaves ladders as something to look at.",
+          "default": true
+        },
+        "climbSpeed": {
+          "type": "number",
+          "description": "How fast the avatar goes up and down a ladder, in meters per second; half again with the\n`run` key.",
+          "default": 1.2
         },
         "underwater": {
           "type": "boolean",
@@ -10016,6 +10162,11 @@
           "type": "number",
           "description": "How far below the main deck the plank's shore end sits, in units: a dock deck's height\nunder the main deck (which stands 4.8 above the waterline).",
           "default": 3.8
+        },
+        "ladder": {
+          "type": "boolean",
+          "description": "Hang a rope boarding ladder down the side across from the gangway, from an entry port in\nthe bulwark to under the waterline, so a swimmer can climb aboard.",
+          "default": true
         },
         "furnish": {
           "type": "boolean",
@@ -13113,6 +13264,7 @@
                 "Hut",
                 "Interactable",
                 "KitchenUnits",
+                "Ladder",
                 "Lake",
                 "Lamp",
                 "Level",
@@ -14328,6 +14480,25 @@
             "properties": {
               "props": {
                 "$ref": "#/$defs/props.KitchenUnits"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "Ladder"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props.Ladder"
               }
             }
           }

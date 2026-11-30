@@ -81,6 +81,10 @@ const BODY: WorldNode = {
   props: { physics: false, height: 1.3, position: [0, -0.65, 0], seed: 7, lookAt: false },
 }
 
+/** Where a streamed world's component builds run while playing. */
+const buildWorker = () =>
+  new Worker(new URL('./builds.worker.ts', import.meta.url), { type: 'module' })
+
 /** The world exactly as `WorldRenderer` draws it, plus a `Player` at the camera focus when the
  *  world has none of its own. */
 function PlayScene({ world }: { world: WorldData }) {
@@ -99,7 +103,13 @@ function PlayScene({ world }: { world: WorldData }) {
   }, [world])
   return (
     <GroundContext.Provider value={ground}>
-      <WorldNodes nodes={nodes} registry={registry} ground={ground} />
+      <WorldNodes
+        nodes={nodes}
+        registry={registry}
+        ground={ground}
+        stream={world.stream}
+        buildWorker={buildWorker}
+      />
     </GroundContext.Provider>
   )
 }

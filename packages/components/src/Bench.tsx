@@ -16,10 +16,11 @@ export interface BenchProps {
 
 const SEAT_SLATS = 3
 
-/** The bench as data: seat slats, legs, an optional backrest, and one cuboid collider. */
+/** The bench as data: seat slats, legs, an optional backrest, and one cuboid collider; solid
+ *  boards at the `simple` tier. */
 function buildBench(
   { length = 1.6, depth = 0.5, seatHeight = 0.45, back = true, color }: BenchProps,
-  { unit, palette }: BuildContext,
+  { unit, palette, lod }: BuildContext,
 ): Built {
   const look = { slot: 'wood', color: color ?? palette.wood, roughness: 0.85 }
   const L = length * unit
@@ -31,6 +32,30 @@ function buildBench(
   const backH = 0.5 * unit
   const lx = L / 2 - legW
   const lz = D / 2 - legW
+  const colliders: Built['colliders'] = [
+    { cuboid: [L / 2, sh / 2, D / 2], position: [0, sh / 2, 0] },
+  ]
+  if (lod === 'simple') {
+    // Far off: a solid seat on two end slabs, and a solid back.
+    const parts: Built['parts'] = [
+      { shape: { box: [L, slatT, D] }, look, position: [0, sh, 0], castShadow: true },
+      ...[-1, 1].map((s): Built['parts'][number] => ({
+        shape: { box: [legW, sh, D - 2 * legW] },
+        look,
+        position: [s * lx, sh / 2, 0],
+        castShadow: true,
+      })),
+    ]
+    if (back) {
+      parts.push({
+        shape: { box: [L, backH, slatT] },
+        look,
+        position: [0, sh + backH / 2, -D / 2 + legW],
+        castShadow: true,
+      })
+    }
+    return { parts, colliders }
+  }
   const parts: Built['parts'] = []
   for (let i = 0; i < SEAT_SLATS; i++) {
     const z = -D / 2 + (i + 0.5) * (D / SEAT_SLATS)
@@ -73,7 +98,7 @@ function buildBench(
       })
     }
   }
-  return { parts, colliders: [{ cuboid: [L / 2, sh / 2, D / 2], position: [0, sh / 2, 0] }] }
+  return { parts, colliders }
 }
 
 /** A slatted bench, with an optional backrest. Indoor or outdoor seating. */
@@ -83,4 +108,6 @@ export function Bench(props: BenchProps) {
 }
 
 Bench.build = buildBench
+Bench.lod = { simple: 20, none: 70 }
+Bench.bounds = ({ length = 1.6, depth = 0.5 }: BenchProps): Vec3 => [length, 1, depth]
 Bench.groundSitting = true

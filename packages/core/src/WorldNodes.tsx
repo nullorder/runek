@@ -1,11 +1,19 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Vector3 } from 'three'
 import { type BuiltNode, BuiltNodes } from './BuiltNodes'
 import { useBuildContext } from './BuiltView'
-import { buildOf, cachedBuild } from './build'
+import { type BuiltPart, buildOf, type LodTier } from './build'
+import { BuildService, type BuildWorkerFactory } from './build-worker'
 import type { GroundIndex } from './ground'
-import { createStreamIndex, nearNodes, type StreamSetting, streamOptions } from './stream'
+import {
+  createStreamIndex,
+  nearNodes,
+  type StreamIndex,
+  type StreamSetting,
+  streamOptions,
+  streamTiers,
+} from './stream'
 import type { Vec3 } from './types'
 import { useWorld } from './useWorld'
 import {
@@ -30,6 +38,10 @@ export interface WorldNodesProps {
    *  (default 80 and 20). Nodes with no position, `Group`s and components that opt out
    *  (`stream = false`: the avatar, the sky) are always mounted. */
   stream?: StreamSetting
+  /** Where a streamed world runs components' `build`s: a factory for a worker whose module calls
+   *  `serveBuilds` (from `@runek/core/worker`). Unset, they build on the main thread; types the
+   *  worker can't build, and everything after the worker fails, build there too. */
+  buildWorker?: BuildWorkerFactory
 }
 
 const asVec3 = (value: unknown): Vec3 | undefined =>
@@ -55,8 +67,23 @@ export function WorldNodes(props: WorldNodesProps) {
 const RECHECK = 0.25
 const MOVE = 0.25
 const viewer = new Vector3()
+/** Builds for streamed worlds without a worker of their own. */
+const MAIN_THREAD = new BuildService()
+const NOTHING: BuiltPart[] = []
 
-function StreamedNodes({ stream, ...props }: WorldNodesProps) {
+interface Streamed {
+  index: StreamIndex | null
+  nodes: Set<number>
+  tiers: Map<number, LodTier>
+}
+
+const sameTiers = (a: ReadonlyMap<number, LodTier>, b: ReadonlyMap<number, LodTier>) => {
+  if (a.size !== b.size) return false
+  for (const [i, tier] of a) if (b.get(i) !== tier) return false
+  return true
+}
+
+function StreamedNodes({ stream, buildWorker, ...props }: WorldNodesProps) {
   const { nodes, registry, ground } = props
   const { unit, player } = useWorld()
   const camera = useThree((s) => s.camera)
@@ -64,11 +91,32 @@ function StreamedNodes({ stream, ...props }: WorldNodesProps) {
     const options = streamOptions(stream, unit)
     return options && createStreamIndex(nodes, registry, options, unit, ground)
   }, [nodes, registry, ground, stream, unit])
-  const [mounted, setMounted] = useState<{ index: typeof index; nodes: Set<number> }>(() => ({
-    index,
-    nodes: new Set(index ? nearNodes(index, camera.position.x, camera.position.z) : []),
-  }))
+  const types = useMemo(() => nodes.map((node) => node.type), [nodes])
+  const look = (at: { x: number; z: number }, current?: Streamed): Streamed => {
+    if (!index) return { index, nodes: new Set(), tiers: new Map() }
+    const same = current?.index === index ? current : undefined
+    const near = nearNodes(index, at.x, at.z, same?.nodes)
+    const tiers = streamTiers(index, near, types, registry, at.x, at.z, same?.tiers)
+    return { index, nodes: new Set(near), tiers }
+  }
+  const [mounted, setMounted] = useState<Streamed>(() => look(camera.position))
   const check = useRef({ x: Number.NaN, z: Number.NaN, wait: 0 })
+
+  // Builds go to the app's worker once it is up, else to the main thread. A build that arrives
+  // later re-renders the nodes waiting for it.
+  const [threaded, setThreaded] = useState<BuildService | null>(null)
+  useEffect(() => {
+    if (!buildWorker) return
+    const service = new BuildService(buildWorker)
+    setThreaded(service)
+    return () => {
+      service.dispose()
+      setThreaded(null)
+    }
+  }, [buildWorker])
+  const builds = buildWorker ? threaded : MAIN_THREAD
+  const [arrived, setArrived] = useState(0)
+  useEffect(() => builds?.subscribe(() => setArrived((n) => n + 1)), [builds])
 
   useFrame(({ camera }, dt) => {
     if (!index) return
@@ -80,10 +128,16 @@ function StreamedNodes({ stream, ...props }: WorldNodesProps) {
     last.x = at.x
     last.z = at.z
     last.wait = RECHECK
+    const next = look(at, mounted)
     const current = mounted.index === index ? mounted.nodes : undefined
-    const next = nearNodes(index, at.x, at.z, current)
-    if (current && next.length === current.size && next.every((i) => current.has(i))) return
-    setMounted({ index, nodes: new Set(next) })
+    if (
+      current &&
+      next.nodes.size === current.size &&
+      [...next.nodes].every((i) => current.has(i)) &&
+      sameTiers(next.tiers, mounted.tiers)
+    )
+      return
+    setMounted(next)
   })
 
   const visible = index
@@ -94,6 +148,7 @@ function StreamedNodes({ stream, ...props }: WorldNodesProps) {
 
   // Components with a `build` mount from it, without a component per node; the rest as React.
   const ctx = useBuildContext()
+  const simpleCtx = useMemo(() => ({ ...ctx, lod: 'simple' as const }), [ctx])
   const split = useMemo(() => {
     if (!index || !visible || !index.options.build) return null
     const react = new Set<number>()
@@ -105,22 +160,39 @@ function StreamedNodes({ stream, ...props }: WorldNodesProps) {
         react.add(i)
         continue
       }
+      if (!builds) continue
       const anchored = node.anchor ? ground?.position(nodePath(undefined, i)) : undefined
       const props = anchored ? { ...node.props, position: anchored } : (node.props ?? {})
+      const full = builds.get(node.type, build, props, ctx)
+      if (!full) continue
+      const tier = mounted.index === index ? (mounted.tiers.get(i) ?? 'full') : 'full'
+      const parts =
+        tier === 'none'
+          ? NOTHING
+          : tier === 'simple'
+            ? builds.get(node.type, build, props, simpleCtx)?.parts
+            : undefined
       built.push({
         key: node.id ?? nodePath(undefined, i),
-        built: cachedBuild(node.type, build, props, ctx),
+        built: full,
+        parts,
         position: asVec3(props.position) ?? [0, 0, 0],
         rotation: asVec3(props.rotation) ?? [0, 0, 0],
       })
     }
     return { react, built }
-  }, [index, visible, nodes, registry, ground, ctx])
+  }, [index, visible, mounted, nodes, registry, ground, ctx, simpleCtx, builds, arrived])
 
   return (
     <>
       {nodeList(props, split?.react ?? visible)}
-      {split && <BuiltNodes items={split.built} />}
+      {split && (
+        <BuiltNodes
+          items={split.built}
+          instance={index?.options.instance}
+          cell={index?.options.cell}
+        />
+      )}
     </>
   )
 }

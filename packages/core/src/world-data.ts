@@ -4,7 +4,7 @@ import type { WorldControls } from './keyboard.ts'
 import type { WorldLuminance } from './luminance.ts'
 import type { WorldPalette } from './palette.ts'
 import { sub } from './rng.ts'
-import type { StreamSetting } from './stream.ts'
+import { isStreamSetting, STREAM_SETTING_HINT, type StreamSetting } from './stream-setting.ts'
 import type { AvatarView, Vec3, WorldFog } from './types.ts'
 
 export type JsonValue =
@@ -254,17 +254,8 @@ export function parseWorld(json: string): WorldData {
       }
     }
   }
-  if (data.stream !== undefined) {
-    const stream = data.stream as unknown
-    const ok =
-      typeof stream === 'boolean' ||
-      (typeof stream === 'object' &&
-        stream !== null &&
-        !Array.isArray(stream) &&
-        Object.entries(stream).every(([k, v]) =>
-          k === 'build' ? typeof v === 'boolean' : typeof v === 'number' && v > 0,
-        ))
-    if (!ok) throw new Error('World "stream" must be true, false or { radius, cell, build }')
+  if (data.stream !== undefined && !isStreamSetting(data.stream)) {
+    throw new Error(`World "stream": ${STREAM_SETTING_HINT}`)
   }
   if (data.luminance !== undefined) {
     const luminance = data.luminance as unknown

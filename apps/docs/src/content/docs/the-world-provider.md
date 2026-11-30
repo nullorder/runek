@@ -236,9 +236,10 @@ the avatar through the same call.
 `distance` covered, `vertical` speed, `grounded`, the body's `heading`, and where the camera
 looks relative to it (`lookYaw`, `lookPitch`). It is written in place after every physics step,
 so keep the ref and read it whenever you need it, a network send included. In water it also
-says what the body is doing (`swim`: `'swim'`, `'dive'`, `'glide'`, `'under'`, `'climb'` or
-`null`), how much of it is under (`immersion`, 0 to 1) and how far it is below where it floats
-(`submerged`; during a `'climb'`, how far its feet still are under the top of the wall). The body
+says what the body is doing (`swim`: `'swim'`, `'dive'`, `'glide'`, `'under'` or `null`), how
+much of it is under (`immersion`, 0 to 1) and how far it is below where it floats
+(`submerged`). On a ladder `climb` is how far up it the body is, and while it hauls itself up
+over an edge `ledge` is how far its feet still are under the top. The body
 `Player` carries reads the same record through `PlayerMotionContext` (see [embedding a
 world](/docs/embedding-a-world#several-players-one-world) for feeding a remote copy).
 
@@ -266,6 +267,26 @@ useWater(water)
 `color` and `clarity` are what the water looks like from inside: while a `Player`'s camera is
 under the surface, the world's fog takes that color and closes at that distance. Draw the
 sheet on both sides (`side: DoubleSide`) so there is a surface to look up at.
+
+`useWorld().ladders` is every ladder a figure can climb: a `Ladder`, a `Ship`'s boarding
+ladder and a `Dock`'s each publish themselves with `useLadderBody` while mounted, and the
+`Player` takes hold of one it is pushed at. A climbable of your own joins in the same way:
+
+```tsx
+import { planeLadder, useLadderBody } from '@runek/core'
+
+const foot = useRef<Group>(null)
+// Rails rising along the group's local +Y from its origin, the face looking along +Z: 3 units
+// from the foot to the head, where a climber steps off onto the landing behind it.
+const ladder = useMemo(
+  () => planeLadder(() => foot.current, { height: 3, width: 0.5, rung: 0.3 }),
+  [],
+)
+useLadderBody(ladder)
+```
+
+`ladderReach(span, x, y, z)` says how a point stands to a ladder (how far up it, out from its
+rungs and across them), for anything else that wants to find one.
 
 `useWorld().materials` holds the world's slot answers (absent when it gives none); `useMaterial` reads it for you.
 

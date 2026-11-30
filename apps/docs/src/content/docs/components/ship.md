@@ -12,7 +12,7 @@ order: 100
 npx @runek/cli add ship
 ```
 
-Pulls `barrel`, `bed`, `chair`, `crate`, `flag`, `staircase`, `table`, `@react-three/rapier@^2.2.0`, `@runek/core@^0.18.0`, `three@^0.184.0`.
+Pulls `barrel`, `bed`, `chair`, `crate`, `flag`, `ladder`, `staircase`, `table`, `@react-three/rapier@^2.2.0`, `@runek/core@^0.18.0`, `three@^0.184.0`.
 
 ## Use it
 
@@ -39,6 +39,7 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 | `guns` | `number` | `8` | Cannons a side on the gun deck (0 for none); the waist carries a few more. |
 | `gangway` | `"none" \| "starboard" \| "port"` | `"starboard"` | Which side the boarding plank runs out from, or none. |
 | `gangwayDrop` | `number` | `3.8` | How far below the main deck the plank's shore end sits, in units: a dock deck's height under the main deck (which stands 4.8 above the waterline). |
+| `ladder` | `boolean` | `true` | Hang a rope boarding ladder down the side across from the gangway, from an entry port in the bulwark to under the waterline, so a swimmer can climb aboard. |
 | `furnish` | `boolean` | `true` | Fit out the cabin, crew quarters, mess and hold with furniture and cargo. |
 | `lanterns` | `boolean` | `true` | Hang lit lanterns below decks and on the stern. |
 | `flag` | `boolean` | `true` | Fly a flag from the main truck. |

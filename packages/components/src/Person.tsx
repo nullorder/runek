@@ -52,6 +52,8 @@ import { ARM_SPREAD, BONES, type BoneName, type Shape, shapeFigure } from './per
 import { type PersonSkinName, resolveFigure } from './person/spec'
 import {
   divePitch,
+  LADDER_RUNG,
+  ladderPose,
   STAND_AT,
   STROKE_TRIM,
   STROKES,
@@ -59,8 +61,11 @@ import {
   SWIM_AT,
   SWIM_CLEARANCE,
   SWIM_PIVOT,
+  type SwimStyle,
   strokeFor,
   strokePose,
+  styleHabit,
+  swimHabit,
 } from './person/swim'
 import type {
   PersonAccessory,
@@ -120,7 +125,15 @@ export {
 } from './person/resolve'
 export { tripAt } from './person/route'
 export { PERSON_COLORS, PERSON_SKINS, type PersonSkinName } from './person/spec'
-export { type Stroke, strokePose } from './person/swim'
+export {
+  LADDER_RUNG,
+  ladderPose,
+  type Stroke,
+  type SwimHabit,
+  type SwimStyle,
+  strokePose,
+  swimHabit,
+} from './person/swim'
 
 export type {
   PersonAccessory,
@@ -250,6 +263,11 @@ export interface PersonProps extends WorldComponentProps {
    *  of its route. False keeps it on its feet under the water (a diver on the seabed, a figure in
    *  a hull below the waterline). A `Player`'s body swims when the `Player` does. */
   swim?: boolean
+  /** What it swims. `auto`, its seeded habit: most swim breaststroke and a crawl when hurried
+   *  and tread water when still; some dog paddle or swim backstroke, some swim butterfly flat
+   *  out, some lie back and float. A stroke swims that one whenever it moves; `float` lies on its
+   *  back, still or swimming backstroke. */
+  stroke?: SwimStyle
   /** Breathing, weight shift, and blinking. */
   idle?: boolean
   /** Turn the head (and eyes) toward the player's avatar (or the camera, when no `Player` is
@@ -530,6 +548,7 @@ export function Person({
   gait,
   poseSource,
   swim = true,
+  stroke = 'auto',
   idle = true,
   lookAt = true,
   lookRadius = 5,
@@ -543,7 +562,7 @@ export function Person({
   physics = true,
   detail = 'auto',
 }: PersonProps) {
-  const { unit, palette, ground, player, waters } = useWorld()
+  const { unit, palette, ground, player, waters, walkers } = useWorld()
   const avatarMotion = useContext(PlayerMotionContext)
   // Whoever carries the body can seat it (`PlayerMotion.pose`), over the authored pose.
   const [carried, setCarried] = useState<'sit' | null>(null)
@@ -765,6 +784,7 @@ export function Person({
       height: 0,
       course: 0,
       climb: null,
+      ledge: null,
       swim: null,
       submerged: 0,
       position: [0, 0, 0],
@@ -786,9 +806,24 @@ export function Person({
   // In water: the stroke being swum and the eased weight of each, the stroke clock (set off by
   // the seed, so swimmers don't stroke in time), how far into the water the body has settled
   // (`weight`) and onto the surface (`afloat`), and how it lies.
+  const habit = useMemo(() => styleHabit(stroke, swimHabit(seed)), [stroke, seed])
+  // A figure on its own body swimming: how far its collider rides up to where it is drawn, and
+  // the obstacle it is to walkers while it swims.
+  const lifted = useRef(0)
+  const obstacle = useMemo(() => ({ x: 0, z: 0, radius: 0, added: false }), [])
+  useEffect(
+    () => () => {
+      walkers?.delete(obstacle)
+      obstacle.added = false
+    },
+    [walkers, obstacle],
+  )
+  const ladderPoseOut = useMemo(() => createHumanoidPose(), [])
+  const climber = useRef(0)
   const swimmer = useMemo(
     () => ({
       stroke: 'tread' as Stroke,
+      roll: 0,
       weights: Object.fromEntries(STROKES.map((stroke) => [stroke, 0])) as Record<Stroke, number>,
       clock: motion.phase,
       weight: 0,
@@ -910,6 +945,7 @@ export function Person({
     // surface, head toward -Z.
     const lie = p.lie ? q : 0
     rig.group.rotation.x = -(Math.PI / 2) * lie
+    rig.group.rotation.y = 0
     rig.group.position.set(0, 0.075 * H * lie, (H / 2) * lie)
     const cyc = (t + motion.phase * 3) % SIP_EVERY
     const sip = p.drink && cyc < SIP ? Math.sin((cyc / SIP) * Math.PI) * q : 0
@@ -990,10 +1026,29 @@ export function Person({
         if (mark.wet && !wakes) setWakes(true)
       }
     } else sw.swimming = false
+    // On its own body, a swimmer's collider rides up to the surface where it is drawn, as a
+    // `Player`'s does, so the avatar swims into it rather than over it; and walkers keep clear.
+    const own = !m && physics
+    const lift =
+      own && sw.swimming && surface !== null ? Math.max(surface - 0.85 * H - scratch.y, 0) : 0
+    lifted.current = lift
+    const standing = own && sw.swimming && !route
+    if (standing && walkers && !obstacle.added) {
+      obstacle.x = scratch.x
+      obstacle.z = scratch.z
+      obstacle.radius = 0.105 * H
+      walkers.add(obstacle)
+      obstacle.added = true
+    } else if (!standing && obstacle.added) {
+      walkers?.delete(obstacle)
+      obstacle.added = false
+    }
     const submerged = (m && swimPhase && m.submerged) || 0
-    // Climbing out, that is the height of the wall still over the feet, not a depth: the body
-    // is drawn where its carrier has it.
-    const sunk = swimPhase === 'climb' ? 0 : submerged
+    // Hauling up over an edge (out of the water, onto a wall, over a ladder's head): the height
+    // still to rise, not a depth. The body is drawn where its carrier has it.
+    const ledge = m?.ledge ?? null
+    const hauling = ledge !== null
+    const sunk = hauling ? 0 : submerged
 
     // On land a source's `update` is asked; in water its `swim`, if it has one.
     const source = poseSource ?? made.current
@@ -1015,6 +1070,7 @@ export function Person({
       ctx.height = H
       ctx.course = m?.course ?? 0
       ctx.climb = m?.climb ?? null
+      ctx.ledge = ledge
       ctx.swim = swimPhase
       ctx.submerged = submerged
       if (root.current) {
@@ -1051,18 +1107,33 @@ export function Person({
       }
     }
 
+    // On a ladder its carrier holds it to, the climbing cycle, by the height climbed.
+    const onLadder = m?.climb !== null && m?.climb !== undefined && !(sourced && !swimPhase)
+    climber.current += ((onLadder ? 1 : 0) - climber.current) * (1 - Math.exp(-10 * dt))
+    if (!onLadder && climber.current < 0.002) climber.current = 0
+    if (climber.current > 0) {
+      resetHumanoidPose(ladderPoseOut)
+      const climbed = m?.climb ?? 0
+      ladderPose((climbed / (LADDER_RUNG * unit)) * Math.PI, ladderPoseOut)
+      applyPose(rig, ladderPoseOut, climber.current)
+      b.root.position.y *= 1 - climber.current
+    }
+
     // Swimming plays over whatever the body was doing: the strokes blended by their weights, the
-    // whole figure tipped about its middle and kept at the surface.
-    sw.weight += ((swimPhase ? 1 : 0) - sw.weight) * (1 - Math.exp(-6 * dt))
-    if (!swimPhase && sw.weight < 0.002) sw.weight = 0
+    // whole figure tipped about its middle and kept at the surface. Hauling up over an edge plays
+    // the same way, on land too.
+    const wet = swimPhase !== null || hauling
+    sw.weight += ((wet ? 1 : 0) - sw.weight) * (1 - Math.exp(-6 * dt))
+    if (!wet && sw.weight < 0.002) sw.weight = 0
     if (sw.weight > 0) {
       const pace = w.speed / unit
-      if (swimPhase) {
-        const next =
-          swimPhase === 'swim'
-            ? strokeFor(pace, sw.stroke)
-            : swimPhase === 'under' || swimPhase === 'climb'
-              ? swimPhase
+      if (wet) {
+        const next: Stroke = hauling
+          ? 'climb'
+          : swimPhase === 'swim'
+            ? strokeFor(pace, sw.stroke, habit)
+            : swimPhase === 'under'
+              ? 'under'
               : 'streamline'
         // Straight into the first stroke: there is nothing to ease from.
         if (sw.weight < 0.05) for (const stroke of STROKES) sw.weights[stroke] = 0
@@ -1073,6 +1144,7 @@ export function Person({
       const ease = 1 - Math.exp(-(sw.stroke === 'climb' ? 12 : 5) * dt)
       let total = 0
       let pitch = 0
+      let roll = 0
       let depth = 0
       for (const stroke of STROKES) {
         const weights = sw.weights
@@ -1082,19 +1154,23 @@ export function Person({
         const trim = STROKE_TRIM[stroke]
         const along = stroke === 'streamline' || stroke === 'under'
         pitch += weight * (along ? divePitch(w.speed, m?.vertical ?? 0, unit) : trim.pitch)
+        roll += weight * (trim.roll ?? 0)
         depth += weight * trim.depth
         const into = total === 0 ? sw.pose : sw.other
         resetHumanoidPose(into)
-        // The climb follows the wall's top, measured from where the feet are drawn.
-        const climbed = (submerged - sw.rise * sw.afloat) / H
+        // The haul follows the top, measured from where the feet are drawn.
+        const climbed = ((ledge ?? 0) - sw.rise * sw.afloat) / H
         strokePose(stroke, stroke === 'climb' ? climbed : sw.clock, into)
         total += weight
         if (into === sw.other) mixPose(sw.pose, sw.other, weight / total)
       }
       pitch /= total
+      roll /= total
       depth /= total
-      sw.pitch += (pitch - sw.pitch) * (sw.weight < 0.05 ? 1 : 1 - Math.exp(-8 * dt))
-      if (!(sourced && swimPhase)) applyPose(rig, sw.pose, sw.weight)
+      const settle = sw.weight < 0.05 ? 1 : 1 - Math.exp(-8 * dt)
+      sw.pitch += (pitch - sw.pitch) * settle
+      sw.roll += (roll - sw.roll) * settle
+      if (!(sourced && wet)) applyPose(rig, sw.pose, sw.weight)
       b.root.position.y *= 1 - sw.weight
 
       const tip = sw.pitch * sw.weight
@@ -1102,7 +1178,9 @@ export function Person({
       // Afloat, the body's middle rides `depth` under the surface, wherever its carrier is, but
       // never lower than it would stand: in chest-deep water a still figure stands and sculls.
       const floating =
-        surface !== null && (swimPhase === 'swim' || swimPhase === 'glide' || swimPhase === 'under')
+        surface !== null &&
+        !hauling &&
+        (swimPhase === 'swim' || swimPhase === 'glide' || swimPhase === 'under')
       sw.afloat += ((floating ? 1 : 0) - sw.afloat) * (1 - Math.exp(-5 * dt))
       if (surface !== null && root.current) {
         const feet = root.current.getWorldPosition(scratch).y
@@ -1110,6 +1188,7 @@ export function Person({
         sw.rise = Math.max(surface - depth * H - sunk, lowest) - (feet + pivot)
       }
       rig.group.rotation.x = tip
+      rig.group.rotation.y = sw.roll * sw.weight
       rig.group.position.set(
         0,
         pivot * (1 - Math.cos(tip)) + sw.rise * sw.afloat,
@@ -1244,7 +1323,8 @@ export function Person({
 
   // A walking figure's body is kinematic, moved by its route; the node frame it walks in is a
   // bare sibling, since the body itself leaves the spawn point. A standing one stays fixed.
-  // `excludeEcctrlRay` keeps the avatar from treating a walker as a moving platform to ride.
+  // `excludeEcctrlRay` keeps the avatar from treating a walker as a moving platform to ride, and
+  // `figure` from climbing onto anyone.
   return (
     <>
       {driven && (
@@ -1257,7 +1337,7 @@ export function Person({
         key={driven ? 'walk' : 'stand'}
         ref={bodyRef}
         type={driven ? 'kinematicPosition' : 'fixed'}
-        userData={driven ? { excludeEcctrlRay: true } : undefined}
+        userData={driven ? { excludeEcctrlRay: true, figure: true } : { figure: true }}
         colliders={false}
         position={at}
         rotation={rotation}
@@ -1270,7 +1350,13 @@ export function Person({
               position={[0, radius, 0]}
             />
           ) : (
-            <CapsuleCollider args={[half, radius]} position={[0, (top + bottom) / 2, 0]} />
+            <SwimCollider
+              half={half}
+              radius={radius}
+              y={(top + bottom) / 2}
+              lift={lifted}
+              step={0.05 * H}
+            />
           ))}
         <group ref={facing}>
           <Dynamic>{figure}</Dynamic>
@@ -1278,6 +1364,29 @@ export function Person({
       </RigidBody>
     </>
   )
+}
+
+/** The figure's standing collider, raised by `lift` (re-made in steps of `step`, not every
+ *  frame) while it swims at the surface over deeper water. */
+function SwimCollider({
+  half,
+  radius,
+  y,
+  lift,
+  step,
+}: {
+  half: number
+  radius: number
+  y: number
+  lift: { current: number }
+  step: number
+}) {
+  const [raised, setRaised] = useState(0)
+  useFrame(() => {
+    const next = Math.round(lift.current / step) * step
+    if (Math.abs(next - raised) > step / 2) setRaised(next)
+  })
+  return <CapsuleCollider args={[half, radius]} position={[0, y + raised, 0]} />
 }
 
 Person.groundSitting = true

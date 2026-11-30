@@ -859,6 +859,23 @@
       ]
     },
     {
+      "name": "ladder",
+      "title": "Ladder",
+      "type": "registry:component",
+      "category": "structures",
+      "description": "A climbable ladder (steel, timber or rope): the Player takes hold by pushing at it, climbs, and steps over its head onto the landing behind; one reaching into water is climbed out of it. Instanced rungs, one slab collider.",
+      "files": [
+        {
+          "path": "packages/components/src/Ladder.tsx",
+          "target": "Ladder.tsx"
+        }
+      ],
+      "example": {
+        "height": 3,
+        "rails": 0.9
+      }
+    },
+    {
       "name": "path",
       "title": "Path",
       "type": "registry:component",

@@ -1,12 +1,10 @@
+import { boundsOf, type LodTier, lodOf, lodTier } from './build'
 import type { GroundIndex } from './ground'
+import type { StreamSetting } from './stream-setting'
 import type { Vec3 } from './types'
 import { type ComponentRegistry, isCompositeDef, type WorldNode } from './world-data'
 
-/**
- * Streaming for a dense world: only the nodes near the viewer are mounted. A world file turns it
- * on with `"stream": true` or `{ "radius": 80, "cell": 20 }`.
- */
-export type StreamSetting = boolean | { radius?: number; cell?: number; build?: boolean }
+export type { StreamSetting } from './stream-setting'
 
 export interface StreamOptions {
   /** Mount a node once its footprint comes within this many world units of the viewer. */
@@ -15,13 +13,26 @@ export interface StreamOptions {
   cell: number
   /** Mount components that have a `build` from it, without a React component per node. */
   build: boolean
+  /** Scale on components' declared LOD distances (in units); 0 draws everything at full detail. */
+  lod: number
+  /** The most built nodes drawn at full detail, nearest first. */
+  budget: number
+  /** Draw identical built parts across nodes as instances of one mesh per cell. */
+  instance: boolean
 }
 
 /** Mounted nodes stay until they are this much farther than `radius`, so a viewer standing on a
  *  boundary doesn't make them flicker in and out. */
 export const STREAM_HYSTERESIS = 1.25
 
-export const DEFAULT_STREAM: StreamOptions = { radius: 80, cell: 20, build: true }
+export const DEFAULT_STREAM: StreamOptions = {
+  radius: 80,
+  cell: 20,
+  build: true,
+  lod: 1,
+  budget: Number.POSITIVE_INFINITY,
+  instance: true,
+}
 
 /** The options a world's `stream` setting asks for, or null when it doesn't stream. */
 export function streamOptions(setting: StreamSetting | undefined, unit = 1): StreamOptions | null {
@@ -31,6 +42,9 @@ export function streamOptions(setting: StreamSetting | undefined, unit = 1): Str
     radius: (given.radius ?? DEFAULT_STREAM.radius) * unit,
     cell: (given.cell ?? DEFAULT_STREAM.cell) * unit,
     build: given.build ?? DEFAULT_STREAM.build,
+    lod: (given.lod ?? DEFAULT_STREAM.lod) * unit,
+    budget: given.budget ?? DEFAULT_STREAM.budget,
+    instance: given.instance ?? DEFAULT_STREAM.instance,
   }
 }
 
@@ -51,22 +65,25 @@ const asVec3 = (value: unknown): Vec3 | undefined =>
     ? (value as Vec3)
     : undefined
 
-/** Half the footprint's side, in world units: a composite's `bounds`, else a `size` prop
- *  (`[w, d]` or `[w, h, d]`), else `width` and `depth` props (a tower, a slab), else a point.
- *  Square and rotation-proof. */
-function halfExtent(node: WorldNode, registry: ComponentRegistry, unit: number): number {
+/** Half the footprint's side, in world units: a composite's `bounds`, a component's declared
+ *  `bounds`, else a `size` prop (`[w, d]`, `[w, h, d]` or one edge), else `width` and `depth`
+ *  props (a tower, a slab), else a point. Square and rotation-proof. */
+export function halfExtent(node: WorldNode, registry: ComponentRegistry, unit = 1): number {
   const entry = registry[node.type]
-  if (isCompositeDef(entry) && entry.bounds) {
-    const [w, , d] = entry.bounds
+  const props = node.props ?? {}
+  const declared = isCompositeDef(entry) ? entry.bounds : boundsOf(entry, props)
+  if (declared) {
+    const [w, , d] = declared
     return (Math.hypot(w, d) / 2) * unit
   }
-  const size = node.props?.size
+  const size = props.size
+  if (typeof size === 'number' && size > 0) return (Math.SQRT2 / 2) * size * unit
   if (Array.isArray(size) && size.every((n) => typeof n === 'number')) {
     const [w, a, b] = size as number[]
     const d = size.length === 3 ? b : a
     return (Math.hypot(w, d ?? w) / 2) * unit
   }
-  const { width, depth } = node.props ?? {}
+  const { width, depth } = props
   if (typeof width === 'number' || typeof depth === 'number') {
     const w = typeof width === 'number' ? width : (depth as number)
     const d = typeof depth === 'number' ? depth : w
@@ -120,7 +137,7 @@ export function createStreamIndex(
 }
 
 /** Distance on the ground plane from `(x, z)` to a footprint (0 inside it). */
-function distanceTo(box: [number, number, number, number], x: number, z: number) {
+export function distanceTo(box: [number, number, number, number], x: number, z: number) {
   const dx = Math.max(box[0] - x, 0, x - box[2])
   const dz = Math.max(box[1] - z, 0, z - box[3])
   return Math.hypot(dx, dz)
@@ -152,4 +169,37 @@ export function nearNodes(
     }
   }
   return [...near].sort((a, b) => a - b)
+}
+
+/**
+ * The detail tier for each built node a viewer at `(x, z)` sees: by its component's declared
+ * `lod` distances (scaled by `options.lod`), with each node's current tier for hysteresis, then
+ * held to `options.budget` nodes at full detail, nearest first (the rest drop to `simple` where
+ * offered). `nodes` are indices into the world's top-level nodes.
+ */
+export function streamTiers(
+  index: StreamIndex,
+  nodes: readonly number[],
+  types: readonly string[],
+  registry: ComponentRegistry,
+  x: number,
+  z: number,
+  current?: ReadonlyMap<number, LodTier>,
+): Map<number, LodTier> {
+  const { lod, budget } = index.options
+  const tiers = new Map<number, LodTier>()
+  const full: { i: number; d: number }[] = []
+  for (const i of nodes) {
+    const box = index.boxes[i]
+    const spec = lodOf(registry[types[i]])
+    const d = box ? distanceTo(box, x, z) : 0
+    const tier = lodTier(spec, d, current?.get(i), lod)
+    tiers.set(i, tier)
+    if (tier === 'full' && spec?.simple !== undefined) full.push({ i, d })
+  }
+  if (full.length > budget) {
+    full.sort((a, b) => a.d - b.d || a.i - b.i)
+    for (let k = budget; k < full.length; k++) tiers.set(full[k].i, 'simple')
+  }
+  return tiers
 }

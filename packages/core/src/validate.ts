@@ -2,6 +2,7 @@ import { missingGlyphs } from './coverage.ts'
 import { DEFAULT_LUMINANCE } from './luminance.ts'
 import { DEFAULT_PALETTE } from './palette.ts'
 import { describeType, isCodeOnly, matches, type SchemaMap } from './prop-schema.ts'
+import { isStreamSetting, STREAM_SETTING_HINT } from './stream-setting.ts'
 
 export type JsonPath = (string | number)[]
 
@@ -185,25 +186,8 @@ export function validateWorld(
         })
     }
   }
-  if (data.stream !== undefined) {
-    const stream = data.stream
-    if (
-      typeof stream !== 'boolean' &&
-      !(
-        isObj(stream) &&
-        Object.entries(stream).every(([k, v]) =>
-          k === 'build'
-            ? typeof v === 'boolean'
-            : ['radius', 'cell'].includes(k) && typeof v === 'number' && v > 0,
-        )
-      )
-    )
-      issues.push({
-        path: ['stream'],
-        message: 'Stream is true, false, or { "radius": n, "cell": n, "build": bool } in units.',
-        severity: 'error',
-      })
-  }
+  if (data.stream !== undefined && !isStreamSetting(data.stream))
+    issues.push({ path: ['stream'], message: STREAM_SETTING_HINT, severity: 'error' })
   if (data.fog !== undefined) {
     const fog = data.fog
     if (
@@ -269,6 +253,18 @@ export function validateWorld(
         })
       }
       const component = schema[node.type]
+      if (
+        data.stream &&
+        base.length === 1 &&
+        component?.kind === 'composite' &&
+        !component.bounds
+      ) {
+        issues.push({
+          path: [...path, 'type'],
+          message: `${node.type} has no "bounds", so this streamed world loads it as a point at its position. Give the composite a footprint.`,
+          severity: 'warning',
+        })
+      }
       if (node.props !== undefined && !isObj(node.props)) {
         issues.push({
           path: [...path, 'props'],

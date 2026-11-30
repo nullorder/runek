@@ -59,6 +59,7 @@ import { Hologram } from './Hologram'
 import { Hut } from './Hut'
 import { Interactable } from './Interactable'
 import { KitchenUnits } from './KitchenUnits'
+import { Ladder } from './Ladder'
 import { Lake } from './Lake'
 import { Lamp } from './Lamp'
 import { Level } from './Level'
@@ -190,6 +191,7 @@ export const registry: ComponentRegistry = {
   Hut,
   Interactable,
   KitchenUnits,
+  Ladder,
   Lake,
   Lamp,
   Level,

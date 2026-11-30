@@ -1,4 +1,4 @@
-import { CuboidCollider, RigidBody } from '@react-three/rapier'
+import { CuboidCollider, CylinderCollider, RigidBody } from '@react-three/rapier'
 import { useMemo } from 'react'
 import {
   type BuildContext,
@@ -59,9 +59,13 @@ export function BuiltView({
   }
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={rotation}>
-      {built.colliders.map((c, i) => (
-        <CuboidCollider key={i} args={c.cuboid} position={c.position} rotation={c.rotation} />
-      ))}
+      {built.colliders.map((c, i) =>
+        'cuboid' in c ? (
+          <CuboidCollider key={i} args={c.cuboid} position={c.position} rotation={c.rotation} />
+        ) : (
+          <CylinderCollider key={i} args={c.cylinder} position={c.position} rotation={c.rotation} />
+        ),
+      )}
       {parts}
       {lights}
     </RigidBody>

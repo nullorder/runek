@@ -2,6 +2,7 @@ import type { RefObject } from 'react'
 import type { Object3D } from 'three'
 import type { WorldFonts } from './font'
 import type { WorldControls } from './keyboard'
+import type { LadderBody } from './ladder'
 import type { Lens } from './lens'
 import type { WorldLuminance } from './luminance'
 import type { MaterialSlots } from './material'
@@ -77,8 +78,14 @@ export interface PlayerMotion {
   /** A pose the body takes while it is held (`PlayerControl.pin` with a `pose`). It wins over the
    *  body's own authored pose while set. */
   pose?: 'sit' | null
-  /** How far up a ladder a held body has climbed, in world units. Null when it isn't climbing. */
+  /** How far up a ladder the body has climbed, in world units: on one the `Player` found
+   *  (`useLadderBody`), or held on one by an app (`PlayerControl.pin`). Null when it isn't on a
+   *  ladder. */
   climb?: number | null
+  /** While the body hauls itself up over an edge (out of the water onto a pool's rim or a dock,
+   *  onto a wall it jumped at, over the head of a ladder): how far its feet still are under the
+   *  top, in world units. Null otherwise. */
+  ledge?: number | null
   /** How far the capsule has settled under the height its float spring aims for, in world units.
    *  It grows as the frame rate drops. The feet stand this much higher than the capsule alone
    *  says, so whoever needs the height of the feet (a save point, the place sent to other
@@ -88,20 +95,19 @@ export interface PlayerMotion {
    *  head first, on its way into water deep enough to take it. `glide`: under the surface after a
    *  dive, on its way back up. `swim`: afloat, in water over half its height. `under`: swimming
    *  down or along under the surface while the `dive` control is held, and on its way back up
-   *  after. `climb`: being lifted out onto a wall ahead (a pool's rim, a dock). Unset on a
-   *  `Player` vendored before swimming. */
+   *  after. Hauling out over a wall is told by `ledge`. Unset on a `Player` vendored before
+   *  swimming. */
   swim?: PlayerSwim | null
   /** How much of the body is under the still water, feet to crown: 0 dry, 1 covered. */
   immersion?: number
   /** How far a swimming body is under the height it rests at (afloat, or standing where the
    *  water is too shallow to float), in world units: 0 at rest, more after a dive, a drop into
-   *  the water or a swim down, less than 0 while it is over it (dropping in). During a `climb`:
-   *  how far its feet still are under the top of the wall. */
+   *  the water or a swim down, less than 0 while it is over it (dropping in). */
   submerged?: number
 }
 
 /** What a body is doing in water (`PlayerMotion.swim`). */
-export type PlayerSwim = 'dive' | 'glide' | 'swim' | 'under' | 'climb'
+export type PlayerSwim = 'dive' | 'glide' | 'swim' | 'under'
 
 /** Where a held avatar is (`PlayerControl.pin`). Whoever holds it may change `feet` and `climb`
  *  from frame to frame. */
@@ -199,6 +205,9 @@ export interface WorldContextValue {
    *  Mutable, like `walkers`; ask `waterAt(waters, x, top, z)` for the water at a point. Absent
    *  under a hand-rolled provider, where nothing swims. */
   waters?: Set<WaterBody>
+  /** Every ladder a figure can climb (`useLadderBody`): a `Ladder`, a `Ship`'s side, a `Pool`'s
+   *  steps. Mutable, like `walkers`. Absent under a hand-rolled provider, where nothing climbs. */
+  ladders?: Set<LadderBody>
   /** The world's keyboard: window key events the world reads, so none aimed at a text field and
    *  none while `input` is off or the world is paused. Listen for `keydown` / `keyup`. Absent
    *  under a hand-rolled provider. */

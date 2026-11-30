@@ -38,10 +38,10 @@ const CLIMB = 2.5
 /** Hauling out over a wall is slower (meters per second): about a second from afloat to on top,
  *  time enough to see it done. */
 const HAUL = 1.4
-/** The highest ledge over the surface a swimmer is lifted onto (meters): a pool's rim, a low
- *  dock, a step. */
-export const CLIMB_REACH = 0.6
-/** A ledge is a wall to climb out onto, with a climb to show (`SwimState.climb`), when its top
+/** The highest ledge over the surface a swimmer hauls out onto (meters): a pool's rim, a dock, a
+ *  jetty's edge. Higher (a ship's side) wants a ladder. */
+export const CLIMB_REACH = 0.9
+/** A ledge is a wall to haul out onto, with a haul to show (`SwimState.climb`), when its top
  *  stands this far over the bed under the body (meters). Lower, it is a step or a bank, and the
  *  body is lifted up it on its feet. */
 const WALL = 0.9
@@ -107,9 +107,9 @@ export interface SwimSense {
   diving: boolean
 }
 
-/** What the water has the body doing. Climbing out is told apart from these (`SwimState.climb`):
- *  it starts as a swim and ends on dry feet. */
-export type SwimPhase = Exclude<PlayerSwim, 'climb'>
+/** What the water has the body doing. Hauling out over a wall is told apart from these
+ *  (`SwimState.climb`): it starts as a swim and ends on dry feet. */
+export type SwimPhase = PlayerSwim
 
 export interface SwimState {
   phase: SwimPhase | null
@@ -137,11 +137,10 @@ export const createSwimState = (): SwimState => ({
 })
 
 /** What a body in `state` is doing in water, as its motion says it (`PlayerMotion.swim`). */
-export const swimming = (state: SwimState): PlayerSwim | null =>
-  state.climb === null ? state.phase : 'climb'
+export const swimming = (state: SwimState): PlayerSwim | null => state.phase
 
-/** How far under the height it is going to a body in `state` is (`PlayerMotion.submerged`). */
-export const submersion = (state: SwimState) => state.climb ?? state.submerged
+/** How far under the height it rests at a body in `state` is (`PlayerMotion.submerged`). */
+export const submersion = (state: SwimState) => state.submerged
 
 const clamp01 = (v: number) => Math.min(Math.max(v, 0), 1)
 const smooth = (v: number) => v * v * (3 - 2 * v)

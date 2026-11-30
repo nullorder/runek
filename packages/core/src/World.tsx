@@ -8,6 +8,7 @@ import { DEFAULT_FONTS, type WorldFonts } from './font'
 import { useKeySource } from './input'
 import { controlsToMap, resolveControls, type WorldControls } from './keyboard'
 import { LightBudget } from './LightBudget'
+import type { LadderBody } from './ladder'
 import type { Lens } from './lens'
 import { DEFAULT_LUMINANCE, type WorldLuminance } from './luminance'
 import type { MaterialSlots } from './material'
@@ -180,6 +181,7 @@ export function World({
   const walkers = useMemo(() => new Set<Walker>(), [])
   const interactions = useMemo(() => new Set<Interactor>(), [])
   const waters = useMemo(() => new Set<WaterBody>(), [])
+  const ladders = useMemo(() => new Set<LadderBody>(), [])
 
   const context = useMemo(
     () => ({
@@ -200,6 +202,7 @@ export function World({
       walkers,
       interactions,
       waters,
+      ladders,
       keyboard: keySource,
       now: worldNow,
     }),
@@ -218,6 +221,7 @@ export function World({
       walkers,
       interactions,
       waters,
+      ladders,
       keySource,
       worldNow,
     ],

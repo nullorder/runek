@@ -264,29 +264,29 @@ describe('stepSwim', () => {
       expect(state.climbing).toBe(false)
     })
 
-    it('shows the climb out onto a wall, counting down the height left', () => {
+    it('shows the haul out onto a wall, counting down the height left', () => {
       const state = createSwimState()
       const b = body({ y: floatLine(shape, 0) })
       stepSwim(state, shape, b, sense())
       expect(swimming(state)).toBe('swim')
       stepSwim(state, shape, b, sense(ledge))
       // From afloat, the feet have the ledge's height and most of the body's to rise.
-      expect(swimming(state)).toBe('climb')
-      const first = submersion(state)
+      expect(swimming(state)).toBe('swim')
+      const first = state.climb ?? Number.NaN
       expect(first).toBeCloseTo(0.2 + shape.feet - floatLine(shape, 0), 1)
       let last = first
       for (let t = 0; t < 1.5; t += DT) {
         run(state, b, DT, ledge)
-        expect(submersion(state)).toBeLessThanOrEqual(last + 1e-9)
-        last = submersion(state)
+        expect(state.climb ?? Number.NaN).toBeLessThanOrEqual(last + 1e-9)
+        last = state.climb ?? Number.NaN
       }
-      // Still a climb once it is out of the water, with nothing left to rise.
+      // Still a haul once it is out of the water, with nothing left to rise.
       expect(state.phase).toBeNull()
-      expect(swimming(state)).toBe('climb')
+      expect(state.climb).not.toBeNull()
       expect(last).toBeLessThan(0.05)
       // The ledge underfoot ends it.
       run(state, b, DT, { bed: 0.2, ahead: 0.2, grounded: true, pushing: true })
-      expect(swimming(state)).toBeNull()
+      expect(state.climb).toBeNull()
       expect(submersion(state)).toBe(0)
     })
 

@@ -12,7 +12,7 @@ order: 100
 npx @runek/cli add dock
 ```
 
-Pulls `@react-three/rapier@^2.2.0`, `@runek/core@^0.18.0`.
+Pulls `ladder`, `@react-three/rapier@^2.2.0`, `@runek/core@^0.18.0`.
 
 ## Use it
 
@@ -36,6 +36,7 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 | `width` | `number` | `3` | Walkway width (local X), in units. |
 | `depth` | `number` | `4` | How deep the pilings sink below the deck surface, in units. |
 | `color` | `color` |  | Deck color; defaults to the world palette's `wood`. |
+| `ladder` | `boolean` | `true` | A steel ladder down the seaward end into the water, so a swimmer can climb back up. |
 | `position` | `[x, y, z]` | `[0, 0, 0]` | Position [x, y, z] in units (1 unit = 1 m, Y-up). |
 | `rotation` | `[x, y, z]` | `[0, 0, 0]` | Euler rotation [x, y, z] in radians. |
 | `seed` | `number` | `1` | Seed for the deterministic variation: same seed, same result. |

@@ -11,15 +11,32 @@ export interface CrateProps {
   seed?: number
 }
 
-/** The crate as data: a paneled core inside 12 seeded-shade planks, and one cuboid collider. */
+/** The crate as data: a paneled core inside 12 seeded-shade planks, and one cuboid collider; one
+ *  plain cube at the `simple` tier. */
 function buildCrate(
   { size = 0.8, color, seed = 1 }: CrateProps,
-  { unit, palette }: BuildContext,
+  { unit, palette, lod }: BuildContext,
 ): Built {
   const s = size * unit
   const b = 0.09 * s
   const c = s / 2 - b / 2
   const mid = s / 2
+  const collider: Built['colliders'] = [{ cuboid: [mid, mid, mid], position: [0, mid, 0] }]
+  if (lod === 'simple') {
+    // Far off, one cube in the planks' middle shade.
+    return {
+      parts: [
+        {
+          shape: { box: [s, s, s] },
+          look: { slot: 'wood', color: color ?? palette.wood, roughness: 0.85 },
+          position: [0, mid, 0],
+          castShadow: true,
+          receiveShadow: true,
+        },
+      ],
+      colliders: collider,
+    }
+  }
   const next = rng(seed)
   const base = new Color(color ?? palette.wood)
   const tint = new Color()
@@ -52,7 +69,7 @@ function buildCrate(
     for (const sz of [-1, 1]) parts.push(plank([0, sy * c, sz * c], [s, b, b]))
   for (const sy of [-1, 1])
     for (const sx of [-1, 1]) parts.push(plank([sx * c, sy * c, 0], [b, b, s]))
-  return { parts, colliders: [{ cuboid: [mid, mid, mid], position: [0, mid, 0] }] }
+  return { parts, colliders: collider }
 }
 
 /** A slatted wooden crate: a paneled core inside a 12-edge plank frame, each plank
@@ -64,4 +81,5 @@ export function Crate(props: CrateProps) {
 }
 
 Crate.build = buildCrate
+Crate.lod = { simple: 25, none: 75 }
 Crate.groundSitting = true

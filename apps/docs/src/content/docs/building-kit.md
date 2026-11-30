@@ -122,6 +122,7 @@ const registry = { ...parts, Watchtower: watchtower as unknown as CompositeDef }
 ```
 
 Composites are static arrangements by design — no template variables. The
-variation knobs are the instance `seed` and unpack-and-edit. (Deferred, by
-decision: streaming/lazy instantiation for big worlds; the `bounds` field in
-a definition is reserved for that.)
+variation knobs are the instance `seed` and unpack-and-edit. Give a composite
+a `bounds` (`[w, h, d]` in units) if it will be placed in a streamed world: it
+is the footprint the world loads and unloads it by (see
+[worlds as data](/docs/worlds-as-data)).

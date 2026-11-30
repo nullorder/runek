@@ -1,8 +1,9 @@
-export type { BuiltNode } from './BuiltNodes'
+export type { BuiltNode, BuiltNodesProps } from './BuiltNodes'
 export { BuiltNodes } from './BuiltNodes'
 export { BuiltView, useBuildContext, useBuilt } from './BuiltView'
 export { BATCHED_LAYER, DYNAMIC_KEY, isBatchable, StaticBatcher } from './batching'
 export type {
+  BoundsSpec,
   BuildContext,
   BuildFunction,
   Built,
@@ -10,8 +11,30 @@ export type {
   BuiltLight,
   BuiltPart,
   BuiltShape,
+  LodSpec,
+  LodTier,
 } from './build'
-export { buildOf, cachedBuild, shapeGeometry, shapeGeometryCount, shapeKey } from './build'
+export {
+  boundsOf,
+  buildKey,
+  buildOf,
+  cachedBuild,
+  LOD_HYSTERESIS,
+  lodOf,
+  lodTier,
+  recallBuild,
+  rememberBuild,
+  shapeGeometry,
+  shapeGeometryCount,
+  shapeKey,
+} from './build'
+export type {
+  BuildReply,
+  BuildRequest,
+  BuildWorker,
+  BuildWorkerFactory,
+} from './build-worker'
+export { BuildService, serveBuilds } from './build-worker'
 export { GroundContext, PlayerMotionContext, WorldContext } from './context'
 export type { GitHubSource } from './contribute'
 export { editFileUrl, forkUrl, parseGitHubSource } from './contribute'
@@ -42,6 +65,8 @@ export {
   groundAt,
 } from './ground'
 export { isEditableTarget } from './input'
+export type { InstanceHandle } from './instancing'
+export { PartInstancer } from './instancing'
 export type { InteractionAction, InteractionOptions } from './interaction'
 export { DEFAULT_REACH, isNearest, useInteraction, useReach } from './interaction'
 export type { WorldControls } from './keyboard'
@@ -53,6 +78,8 @@ export {
   resolveControls,
 } from './keyboard'
 export { LightBudget } from './LightBudget'
+export type { LadderBody, LadderReach, LadderSpan, PlaneLadderOptions } from './ladder'
+export { createLadderSpan, ladderReach, planeLadder, useLadderBody } from './ladder'
 export { lastResortFont } from './last-resort'
 export type { Lens } from './lens'
 export { useLensPosition } from './lens'
@@ -116,10 +143,14 @@ export type { StreamIndex, StreamOptions, StreamSetting } from './stream'
 export {
   createStreamIndex,
   DEFAULT_STREAM,
+  distanceTo,
+  halfExtent,
   nearNodes,
   STREAM_HYSTERESIS,
   streamOptions,
+  streamTiers,
 } from './stream'
+export { isStreamSetting } from './stream-setting'
 export type { SunState, WorldTime } from './time'
 export {
   clockHours,

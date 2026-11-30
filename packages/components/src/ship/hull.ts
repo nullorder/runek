@@ -67,16 +67,28 @@ export function gangwayGap(lay: ShipLayout, open: boolean): Gap | null {
   return { side: lay.gangway.side, z0: lay.gangway.z - half, z1: lay.gangway.z + half }
 }
 
-function inGap(gap: Gap | null, side: number, za: number, zb: number) {
-  return !!gap && side === gap.side && (za + zb) / 2 > gap.z0 && (za + zb) / 2 < gap.z1
+/** How wide the entry port cut for a boarding ladder is. */
+export const ENTRY = 1.1
+
+/** The entry port in the bulwark at a boarding ladder's head, across the waist from the
+ *  gangway. */
+export function entryGap(lay: ShipLayout, side: 1 | -1): Gap {
+  return { side, z0: lay.gangway.z - ENTRY / 2, z1: lay.gangway.z + ENTRY / 2 }
 }
+
+function inGap(gaps: Gap[], side: number, za: number, zb: number) {
+  const z = (za + zb) / 2
+  return gaps.some((gap) => side === gap.side && z > gap.z0 && z < gap.z1)
+}
+
+const gapEdges = (gaps: Gap[]) => gaps.flatMap((gap) => [gap.z0, gap.z1])
 
 function skin(
   b: MeshBuilder,
   zs: number[],
   sk: Skin,
   bands: Band[],
-  gap: Gap | null,
+  gaps: Gap[],
   seed: number,
   shade = true,
 ) {
@@ -93,7 +105,7 @@ function skin(
         for (let i = 0; i < zs.length - 1; i++) {
           const za = zs[i]
           const zb = zs[i + 1]
-          if (band.upper && inGap(gap, side, za, zb)) continue
+          if (band.upper && inGap(gaps, side, za, zb)) continue
           const y = (z: number, k: number) => {
             const y0 = at(band.y0, z)
             return y0 + ((at(band.y1, z) - y0) * k) / band.rows
@@ -144,19 +156,13 @@ export interface HullGeometry {
 export function buildHull(
   lay: ShipLayout,
   colors: HullColors,
-  gap: Gap | null,
+  gaps: Gap[],
   seed: number,
 ): HullGeometry {
   const s = lay.shape
   const rail = (z: number) => railY(s, z)
   const cap = (z: number) => rail(z) - 0.12
-  const zs = stations(s, 72, [
-    ...(gap ? [gap.z0, gap.z1] : []),
-    lay.zQ,
-    lay.zQ + 1.5,
-    lay.zF - 1.5,
-    lay.zF,
-  ])
+  const zs = stations(s, 72, [...gapEdges(gaps), lay.zQ, lay.zQ + 1.5, lay.zF - 1.5, lay.zF])
   const { keel, gun, main, hold } = LEVEL
   const outerBands: Band[] = [
     { y0: keel, y1: 0.3, rows: 4, color: colors.bottom },
@@ -183,7 +189,7 @@ export function buildHull(
   }
 
   const outer = new MeshBuilder()
-  skin(outer, zs, outerSkin, outerBands, gap, seed)
+  skin(outer, zs, outerSkin, outerBands, gaps, seed)
   const zStern = sternZ(s, TOP)
   const zBow = bowZ(s, TOP)
   const hb = (z: number, y: number) => halfBreadth(s, z, y)
@@ -207,7 +213,7 @@ export function buildHull(
   }
 
   const inner = new MeshBuilder()
-  skin(inner, zs, innerSkin, innerBands, gap, seed + 1)
+  skin(inner, zs, innerSkin, innerBands, gaps, seed + 1)
   const ib = (z: number, y: number) => innerBreadth(s, z, y)
   across(inner, innerBands, (y) => sternZ(s, y) + SKIN, ib, [0, 0, 1], zStern)
 
@@ -216,7 +222,7 @@ export function buildHull(
     for (let i = 0; i < zs.length - 1; i++) {
       const za = zs[i]
       const zb = zs[i + 1]
-      const open = inGap(gap, side, za, zb)
+      const open = inGap(gaps, side, za, zb)
       const ya = open ? main : rail(za)
       const yb = open ? main : rail(zb)
       const [lo, hi] = outerSkin.ends(ya)
@@ -233,7 +239,7 @@ export function buildHull(
       )
     }
   }
-  if (gap) {
+  for (const gap of gaps) {
     for (const z of [gap.z0, gap.z1]) {
       const y = rail(z)
       const o = gap.side * hb(z, main)
@@ -260,10 +266,10 @@ export function buildHull(
 
 /** The walls the avatar walks along: the skin's mid-surface from the hold floor to the rail,
  *  and the transom, as one trimesh. */
-export function hullCollider(lay: ShipLayout, gap: Gap | null): [Float32Array, Uint32Array] {
+export function hullCollider(lay: ShipLayout, gaps: Gap[]): [Float32Array, Uint32Array] {
   const s = lay.shape
   const rail = (z: number) => railY(s, z)
-  const zs = stations(s, 40, [...(gap ? [gap.z0, gap.z1] : []), lay.zQ, lay.zF])
+  const zs = stations(s, 40, [...gapEdges(gaps), lay.zQ, lay.zF])
   const mid: Skin = {
     breadth: (z, y) => halfBreadth(s, z, y) - SKIN / 2,
     ends: (y) => [sternZ(s, y) + SKIN / 2, bowZ(s, y)],
@@ -276,7 +282,7 @@ export function hullCollider(lay: ShipLayout, gap: Gap | null): [Float32Array, U
     { y0: main, y1: rail, rows: 1, upper: true },
   ]
   const b = new MeshBuilder()
-  skin(b, zs, mid, bands, gap, 0, false)
+  skin(b, zs, mid, bands, gaps, 0, false)
   across(b, bands, (y) => sternZ(s, y) + SKIN / 2, mid.breadth, [0, 0, 1], sternZ(s, TOP))
   return b.trimesh()
 }

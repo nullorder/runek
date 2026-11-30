@@ -8,7 +8,9 @@ import {
 } from '@react-three/rapier'
 import {
   type AvatarView,
+  createLadderSpan,
   Dynamic,
+  type LadderBody,
   type PlayerControl,
   type PlayerMotion,
   PlayerMotionContext,
@@ -39,6 +41,16 @@ import {
   Vector3,
 } from 'three'
 import { raiseBoom, SWIM_TILT } from './player/boom'
+import {
+  type ClimbShape,
+  type ClimbState,
+  createClimbState,
+  grabLadder,
+  grabLedge,
+  ladderClimb,
+  ledgeLeft,
+  stepClimb,
+} from './player/climb'
 import { PaniniLens } from './player/PaniniLens'
 import {
   CLIMB_REACH,
@@ -143,11 +155,13 @@ function MotionProbe({
   motion,
   faceCamera,
   held,
+  grip,
 }: {
   body: RefObject<CustomEcctrlRigidBody | null>
   motion: { current: PlayerMotion }
   faceCamera: boolean
   held: RefObject<PlayerPin | null>
+  grip: Grip
 }) {
   const scene = useThree((s) => s.scene)
   const pivot = useRef<Object3D | null>(null)
@@ -158,21 +172,29 @@ function MotionProbe({
     const pin = held.current
     const dt = world.timestep
     const v = rb.linvel()
-    m.speed = pin ? 0 : Math.hypot(v.x, v.z)
+    // On a ladder or hauling up, the body faces the way the climb has it, as a held body does.
+    const climbing = grip.state.phase !== null
+    m.speed = pin || climbing ? 0 : Math.hypot(v.x, v.z)
     m.distance += m.speed * dt
     m.vertical = pin ? 0 : v.y
     // ecctrl's ground test, from its float ray.
-    m.grounded = pin ? true : (rb.userData as { canJump?: boolean } | undefined)?.canJump === true
+    m.grounded =
+      pin || climbing ? true : (rb.userData as { canJump?: boolean } | undefined)?.canJump === true
     m.pose = pin?.pose ?? null
-    m.climb = pin?.climb ?? null
+    if (pin) {
+      m.climb = pin.climb ?? null
+      m.ledge = null
+    }
     pivot.current ??= findPivot(scene)
     const camera = pivot.current
     const cameraYaw = camera?.rotation.y ?? m.heading
     const ease = 1 - Math.exp(-BODY_TURN * dt)
     const going = Math.atan2(v.x, v.z)
     // A swimmer always turns to face the way it goes.
-    const stepping = faceCamera && !pin && !m.swim && m.speed > TURNS_AT && m.speed < STEPS_BELOW
+    const stepping =
+      faceCamera && !pin && !climbing && !m.swim && m.speed > TURNS_AT && m.speed < STEPS_BELOW
     if (pin) m.heading += wrap(pin.yaw - m.heading) * ease
+    else if (climbing) m.heading += wrap(grip.state.yaw - m.heading) * ease
     else if (stepping) m.heading += wrap(cameraYaw - m.heading) * ease
     else if (m.speed > TURNS_AT) m.heading += wrap(going - m.heading) * ease
     else if (faceCamera) m.heading += wrap(cameraYaw - m.heading) * ease
@@ -305,6 +327,11 @@ function SpeedLimit({
   return null
 }
 
+/** Leaves out people (`Person` bodies) from what the avatar climbs and hauls onto, and from the
+ *  bed it swims over. */
+const notFigure = (collider: RapierCollider) =>
+  (collider.parent()?.userData as { figure?: boolean } | undefined)?.figure !== true
+
 // How far under the surface the bed is looked for, in body heights: past it the water is deep,
 // whatever lies below.
 const BED_REACH = 1.5
@@ -324,11 +351,13 @@ function Swim({
   motion,
   held,
   shape,
+  grip,
 }: {
   body: RefObject<CustomEcctrlRigidBody | null>
   motion: { current: PlayerMotion }
   held: RefObject<PlayerPin | null>
   shape: SwimShape
+  grip: Grip
 }) {
   const { waters } = useWorld()
   const { world, rapier } = useRapier()
@@ -361,7 +390,7 @@ function Swim({
   ) => {
     s.ray.origin = { x: from[0], y: from[1], z: from[2] }
     const flags = rapier.QueryFilterFlags.EXCLUDE_SENSORS
-    const hit = world.castRay(s.ray, reach, true, flags, undefined, undefined, rb)
+    const hit = world.castRay(s.ray, reach, true, flags, undefined, undefined, rb, notFigure)
     return hit && hit.timeOfImpact > 1e-3 ? hit.timeOfImpact : null
   }
 
@@ -369,7 +398,8 @@ function Swim({
     const rb = body.current?.group
     const m = motion.current
     const { state, capsule, sense } = s
-    if (!rb || held.current || !rb.isDynamic() || !waters?.size) {
+    // A body on a ladder is the climb's, wet or dry.
+    if (!rb || held.current || !rb.isDynamic() || !waters?.size || grip.state.phase !== null) {
       state.phase = null
       state.line = null
       state.climbing = false
@@ -377,6 +407,7 @@ function Swim({
       m.swim = null
       m.immersion = 0
       m.submerged = 0
+      if (!grip.state.phase) m.ledge = null
       return
     }
     const at = rb.translation()
@@ -389,18 +420,9 @@ function Swim({
     sense.grounded = grounded
     sense.bed = Number.NEGATIVE_INFINITY
     sense.ahead = Number.NEGATIVE_INFINITY
-    // Which way the avatar is pushed, as ecctrl reads it: the keys or the stick, from the
-    // camera's side.
     const keys = getKeys() as Record<string, boolean>
     const stick = useJoystickControls.getState()
-    const across = (keys.leftward ? 1 : 0) - (keys.rightward ? 1 : 0)
-    const along = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0)
-    const push =
-      stick.curJoystickDis > 0
-        ? stick.curJoystickAng - Math.PI / 2
-        : across || along
-          ? Math.atan2(across, along)
-          : null
+    const push = pushed(keys, stick)
     sense.pushing = push !== null
     sense.sprinting = keys.run || stick.curRunState
     sense.diving = keys.dive === true
@@ -439,6 +461,202 @@ function Swim({
     m.swim = swimming(state)
     m.immersion = state.immersion
     m.submerged = submersion(state)
+    m.ledge = state.climb
+  })
+  return null
+}
+
+/** Which way the avatar is pushed, as ecctrl reads it: the keys or the stick, as a turn from the
+ *  camera's way, or null when nothing is pushed. */
+function pushed(
+  keys: Record<string, boolean>,
+  stick: ReturnType<typeof useJoystickControls.getState>,
+) {
+  const across = (keys.leftward ? 1 : 0) - (keys.rightward ? 1 : 0)
+  const along = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0)
+  if (stick.curJoystickDis > 0) return stick.curJoystickAng - Math.PI / 2
+  return across || along ? Math.atan2(across, along) : null
+}
+
+/** The climb the avatar is in, shared between `Climb` (which runs it), `Swim` (which leaves a
+ *  climbing body alone) and `MotionProbe` (which turns the body the way it climbs). */
+interface Grip {
+  state: ClimbState
+  /** The ladder it holds, while it holds one. */
+  ladder: LadderBody | null
+}
+
+// A ledge is looked for from this far over the feet, in body heights, down to the lowest worth
+// catching (`climb.ts` holds the same two).
+const LEDGE_LOOK = 1.2
+const LEDGE_FLOOR = 0.3
+// Behind a ladder's head the landing is looked for this far past the radius (meters), from
+// this far over the head and down to this far under it.
+const LANDING_IN = 0.35
+const LANDING_OVER = 1
+const LANDING_UNDER = 0.6
+
+/**
+ * Ladders and ledges. Pushing at a ladder (`useLadderBody`: a `Ladder`, a `Ship`'s side) takes
+ * hold of it, from the ground, the air or the water; pushing at it climbs and away goes down, the
+ * jump key lets go, and at its head the avatar steps over onto the landing behind, or from that
+ * landing walking out over the edge steps down onto it. A jump at a wall whose top comes within
+ * reach of the hands hauls the avatar up onto it. Runs before every physics step, after `Swim`,
+ * so it has the last word on a climbing body; what it does goes out on the motion (`climb`,
+ * `ledge`). See `player/climb.ts`.
+ */
+function Climb({
+  body,
+  motion,
+  held,
+  shape,
+  grip,
+}: {
+  body: RefObject<CustomEcctrlRigidBody | null>
+  motion: { current: PlayerMotion }
+  held: RefObject<PlayerPin | null>
+  shape: ClimbShape
+  grip: Grip
+}) {
+  const { ladders } = useWorld()
+  const { world, rapier } = useRapier()
+  const scene = useThree((three) => three.scene)
+  const [, getKeys] = useKeyboardControls()
+  const [s] = useState(() => ({
+    capsule: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 },
+    sense: {
+      dt: 0,
+      ladder: null as ReturnType<typeof createLadderSpan> | null,
+      landing: Number.NEGATIVE_INFINITY,
+      floor: Number.NEGATIVE_INFINITY,
+      pushX: 0,
+      pushZ: 0,
+      sprinting: false,
+      jump: false,
+      grounded: false,
+      wet: false,
+      ahead: Number.NEGATIVE_INFINITY,
+    },
+    span: createLadderSpan(),
+    look: createLadderSpan(),
+    jumped: false,
+    ray: new rapier.Ray({ x: 0, y: 0, z: 0 }, DOWN),
+    pivot: null as Object3D | null,
+  }))
+  /** The ground under (x, y, z) within `reach`, or -Infinity; none when the point is inside
+   *  something solid. */
+  const groundAt = (
+    rb: NonNullable<CustomEcctrlRigidBody['group']>,
+    x: number,
+    y: number,
+    z: number,
+    reach: number,
+  ) => {
+    s.ray.origin = { x, y, z }
+    const flags = rapier.QueryFilterFlags.EXCLUDE_SENSORS
+    const hit = world.castRay(s.ray, reach, true, flags, undefined, undefined, rb, notFigure)
+    return hit && hit.timeOfImpact > 1e-3 ? y - hit.timeOfImpact : Number.NEGATIVE_INFINITY
+  }
+
+  useBeforePhysicsStep(() => {
+    const rb = body.current?.group
+    const m = motion.current
+    const { state } = grip
+    const { capsule, sense } = s
+    const keys = getKeys() as Record<string, boolean>
+    const jump = keys.jump === true
+    sense.jump = jump && !s.jumped
+    s.jumped = jump
+    if (!rb || held.current || !rb.isDynamic()) {
+      state.phase = null
+      grip.ladder = null
+      m.climb = null
+      return
+    }
+    const at = rb.translation()
+    const v = rb.linvel()
+    const stick = useJoystickControls.getState()
+    const push = pushed(keys, stick)
+    if (push !== null) {
+      if (!s.pivot?.parent) s.pivot = findPivot(scene)
+      const yaw = (s.pivot?.rotation.y ?? m.heading) + push
+      sense.pushX = Math.sin(yaw)
+      sense.pushZ = Math.cos(yaw)
+    } else {
+      sense.pushX = 0
+      sense.pushZ = 0
+    }
+    sense.dt = world.timestep
+    sense.sprinting = keys.run || stick.curRunState
+    sense.grounded = (rb.userData as { canJump?: boolean } | undefined)?.canJump === true
+    sense.wet = !!m.swim
+    sense.floor = groundAt(rb, at.x, at.y, at.z, shape.feet + 2 * shape.height)
+    sense.ahead = Number.NEGATIVE_INFINITY
+    sense.landing = Number.NEGATIVE_INFINITY
+    capsule.x = at.x
+    capsule.y = at.y
+    capsule.z = at.z
+    capsule.vx = v.x
+    capsule.vy = v.y
+    capsule.vz = v.z
+
+    if (state.phase === null && push !== null) {
+      // A ladder within reach of the way it is pushed.
+      if (ladders?.size) {
+        for (const ladder of ladders) {
+          const span = ladder.span(s.look)
+          if (!span) continue
+          if (grabLadder(state, shape, capsule, span, sense)) {
+            grip.ladder = ladder
+            break
+          }
+        }
+      }
+      // A ledge a jump has brought within reach of the hands.
+      if (state.phase === null && !sense.grounded && !sense.wet) {
+        const out = shape.radius + 0.15 * shape.unit
+        const feet = at.y - shape.feet
+        const from = feet + LEDGE_LOOK * shape.height
+        sense.ahead = groundAt(
+          rb,
+          at.x + sense.pushX * out,
+          from,
+          at.z + sense.pushZ * out,
+          (LEDGE_LOOK - LEDGE_FLOOR) * shape.height,
+        )
+        grabLedge(state, shape, capsule, sense)
+      }
+    }
+    if (state.phase === 'ladder' || state.phase === 'over') {
+      const span = grip.ladder?.span(s.span) ?? null
+      sense.ladder = span
+      if (span) {
+        const back = shape.radius + LANDING_IN * shape.unit
+        sense.landing = groundAt(
+          rb,
+          span.top.x - span.out.x * back,
+          span.top.y + LANDING_OVER * shape.unit,
+          span.top.z - span.out.z * back,
+          (LANDING_OVER + LANDING_UNDER) * shape.unit,
+        )
+      }
+    } else sense.ladder = null
+    if (state.phase === null) {
+      // Nothing held: the step only runs down the wait after letting go.
+      stepClimb(state, shape, capsule, sense)
+      grip.ladder = null
+      m.climb = null
+      return
+    }
+
+    const carried = stepClimb(state, shape, capsule, sense)
+    if (state.phase === null) grip.ladder = null
+    if (capsule.vx !== v.x || capsule.vy !== v.y || capsule.vz !== v.z) {
+      rb.setLinvel({ x: capsule.vx, y: capsule.vy, z: capsule.vz }, true)
+    }
+    if (carried) rb.setGravityScale(0, true)
+    m.climb = ladderClimb(state)
+    m.ledge = ledgeLeft(state)
   })
   return null
 }
@@ -626,7 +844,7 @@ function CameraBoom({
     v.want.divideScalar(far)
     const step = Math.min(dt, 0.1)
     const { swim } = motion.current
-    const surfaced = swim === 'swim' || swim === 'climb' ? 1 : 0
+    const surfaced = swim === 'swim' ? 1 : 0
     afloat.current += (surfaced - afloat.current) * (1 - Math.exp(-TILT_EASE * step))
     raiseBoom(v.want, SWIM_TILT, afloat.current)
     if (reach.current === null) v.dir.copy(v.want)
@@ -760,6 +978,14 @@ export interface PlayerProps {
   /** Top swimming speed while the `run` key is held, in meters per second: a front crawl on a
    *  `Person` body. Never faster than `sprintSpeed`. */
   swimSprintSpeed?: number
+  /** Climb ladders (a `Ladder`, a `Ship`'s side): push at one to take hold, push at it to climb
+   *  and away to go down, the jump key to let go; at its head the avatar steps over onto the
+   *  landing behind. A jump at a wall whose top comes within reach of the hands pulls the avatar
+   *  up onto it. False leaves ladders as something to look at. */
+  climb?: boolean
+  /** How fast the avatar goes up and down a ladder, in meters per second; half again with the
+   *  `run` key. */
+  climbSpeed?: number
   /** The view from under water: while the camera is below the surface of an `Ocean`, a `Lake`
    *  or a `Pool`, the world is fogged with the water's color, as far as the water is clear.
    *  False leaves the view as it is above. */
@@ -892,6 +1118,8 @@ export function Player({
   swim = true,
   swimSpeed = 1.5,
   swimSprintSpeed = 2.6,
+  climb = true,
+  climbSpeed = 1.2,
   underwater = true,
   cameraDistance = 5,
   fov = 140,
@@ -952,6 +1180,18 @@ export function Player({
     () => ({ x: 0, y: eyeOffset - halfHeight - capsuleRadius / 2, z: 0 }),
     [eyeOffset, halfHeight, capsuleRadius],
   )
+  const climbShape = useMemo<ClimbShape>(
+    () => ({
+      feet: halfHeight + capsuleRadius + FLOAT_HEIGHT,
+      radius: capsuleRadius,
+      height: (halfHeight + capsuleRadius) * 2,
+      unit,
+      speed: climbSpeed,
+      sprint: climbSpeed * 1.5,
+    }),
+    [halfHeight, capsuleRadius, unit, climbSpeed],
+  )
+  const [grip] = useState<Grip>(() => ({ state: createClimbState(), ladder: null }))
   const swimShape = useMemo<SwimShape>(
     () => ({
       feet: halfHeight + capsuleRadius + FLOAT_HEIGHT,
@@ -1136,11 +1376,12 @@ export function Player({
           radius={capsuleRadius}
         />
       )}
-      <MotionProbe body={body} motion={motion} faceCamera={firstPerson} held={pin} />
+      <MotionProbe body={body} motion={motion} faceCamera={firstPerson} held={pin} grip={grip} />
       <StandOnGround body={body} lift={lift} motion={motion} held={pin} />
       {!grounded && <GroundGuard body={body} onGrounded={() => setGrounded(true)} />}
       <PinDriver body={body} held={pin} centre={halfHeight + capsuleRadius + FLOAT_HEIGHT} />
-      {swim && <Swim body={body} motion={motion} held={pin} shape={swimShape} />}
+      {swim && <Swim body={body} motion={motion} held={pin} shape={swimShape} grip={grip} />}
+      {climb && <Climb body={body} motion={motion} held={pin} shape={climbShape} grip={grip} />}
       <Wake body={body} held={pin} shape={swimShape} seed={seed} />
       {/* Not while the avatar is held: a seat low in a hull is under the sea's level, and dry. */}
       {underwater && !pinned && <Underwater />}

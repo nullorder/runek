@@ -21,8 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   under the surface, then up. From a standstill the avatar drops in feet
   first.
 - Climbing out. A swimmer pushed into a bank, a step, or a ledge up to
-  0.6 m over the water (a pool's rim, a low dock) is lifted onto it, so a
-  shore too steep for the controller's ground spring still lets you out.
+  0.9 m over the water (a pool's rim, a dock, a jetty's edge) is lifted
+  onto it, so a shore too steep for the controller's ground spring still
+  lets you out. Higher sides (a ship's) have ladders.
 - `Person` swims. Strokes are built in as canonical humanoid poses: it
   treads water when still, swims breaststroke up to 1.9 m/s and a front
   crawl above, and makes an arrow of itself in a dive. A `Player`'s body
@@ -59,12 +60,76 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `WaterBody.color` and `clarity` (what the water looks like from inside),
   set by `Ocean`, `Lake` and `Pool` and accepted by `planeWater`. The
   sample `waterAt` returns now carries the `body` it found.
-- A climbing pose. Getting out over a wall (a pool's rim, a dock: a ledge
-  over the water whose top stands 0.9 m or more over the bed) is published
-  as `PlayerMotion.swim: 'climb'`, with `submerged` counting down the
-  height the feet still have to rise. A `Person` reaches for the top,
-  presses up on its hands, brings a knee up and stands. Banks and steps are
-  still a plain lift. `Stroke` gains `'under'` and `'climb'`.
+- A hauling-out pose. Getting out over a wall (a pool's rim, a dock: a
+  ledge over the water whose top stands 0.9 m or more over the bed) is
+  published as `PlayerMotion.ledge`, the height the feet still have to
+  rise. A `Person` reaches for the top, presses up on its hands, brings a
+  knee up and stands. Banks and steps are still a plain lift. `Stroke`
+  gains `'under'` and `'climb'`.
+- Ladders. A new `Ladder` component (steel, timber or rope; `height`,
+  `width`, `rung`, `lean`, `rails`) that the `Player` climbs: push at one
+  to take hold, from the ground, the air or the water; push at it to climb
+  and away to go down; the jump key lets go. At the head, with a landing
+  behind it, the avatar steps over onto the landing, and from the landing
+  walking out over the edge steps back down onto it. New `Player` props
+  `climb` (`false` turns it off) and `climbSpeed` (1.2 m/s, half again with
+  `run`). `PlayerMotion.climb` is now set by the `Player` itself on a
+  ladder, and a `Person` body climbs hand over hand by it, as it does for
+  an app that pins the avatar on a ladder of its own (`ladderPose` and
+  `LADDER_RUNG` are exported).
+- Boarding ladders. A `Ship` hangs a rope ladder down the side across from
+  its gangway, from a new entry port in the bulwark to under the waterline
+  (`ladder`, default on), and a `Dock` has a steel ladder down its seaward
+  end into the water (`ladder`, default on).
+- Ledges. A jump at a wall whose top comes within reach of the hands (up
+  to about 1.15 times the avatar's height over its feet) catches it and
+  pulls the avatar up onto it, with the same hauling pose, published on
+  `PlayerMotion.ledge`.
+- `useLadderBody(body)`, `planeLadder(object, { height, width, rung, lean
+  })`, `ladderReach(span, x, y, z)` and `useWorld().ladders` in
+  `@runek/core`: the registry of ladders a figure can climb. A climbable of
+  your own joins with one `useLadderBody` call.
+- More strokes. A `Person` swims backstroke, butterfly and a dog paddle,
+  and floats on its back, beside breaststroke, the crawl and treading
+  water. Each figure falls into a seeded habit (most swim breaststroke and
+  a crawl and tread water; some paddle or swim on their backs, some swim
+  butterfly, some float when still), so a `Player`'s remote copies swim as
+  it does. New `Person` prop `stroke` (`'auto'`, `'breast'`, `'crawl'`,
+  `'back'`, `'fly'`, `'paddle'`, `'float'`). `swimHabit(seed)` and the
+  `SwimHabit` and `SwimStyle` types are exported; `StrokeTrim` gains
+  `roll`, which lies a body on its back.
+- A figure swimming on its own body lifts its collider to the surface with
+  it, so the avatar swims into it rather than over it, and walkers steer
+  round one placed in the water.
+- `Crowd` swims: a walker whose lane runs into water over half its height
+  lies forward at the surface with its legs kicking, easing over as the
+  water deepens.
+- Builds in a worker. A streamed world can run its components' `build`s
+  off the main thread: give `WorldRenderer` (or `WorldNodes`) a
+  `buildWorker` factory for a worker whose module calls
+  `serveBuilds(registry)` from the new `@runek/core/worker` entry. Results
+  are cached by props. A type the worker can't build, or every build once
+  the worker fails, builds on the main thread instead. `BuildService` is
+  exported for hand-rolled setups.
+- LOD tiers. A component with a `build` can declare `lod = { simple, none
+  }`, distances in units: further off a streamed world builds it with
+  `ctx.lod = 'simple'`, and past `none` it isn't drawn. Colliders and
+  lights stay the full build's. New `stream` keys: `lod` (scales every
+  tier distance; `0` keeps full detail everywhere) and `budget` (the most
+  built nodes at full detail, nearest first). `Crate`, `Bench`, `Barrel`,
+  `Pillar` and `Stool` have tiers.
+- Instancing across nodes. In a streamed world, identical built parts
+  across nodes draw as one instanced mesh per cell, so a street of a
+  thousand crates is a handful of draws. `stream.instance: false` turns it
+  off. `PartInstancer` is exported.
+- `Barrel`, `Pillar` and `Stool` export a `build`, so streamed worlds
+  mount them without React.
+- `Component.bounds`, a fixed `[w, h, d]` or a function of the props: the
+  footprint a streamed world indexes a component by. A single-number
+  `size` counts too. `runek validate` warns about a composite without
+  `bounds` in a streamed world.
+- Built shapes gain `torus`, and built colliders an upright `cylinder`.
+- The workshop plays a world's `stream` setting, with builds in a worker.
 - Splashes, ripples and a wake. A body in water leaves rings that spread
   and fade: a line of them behind a swimmer opens into a wake, a slow one
   now and then round a figure treading water or wading, and going in is a
@@ -96,6 +161,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The default controls bind `KeyC` to `dive`. A world that already uses C
   for an action of its own will also dive on it in water: move one of the
   two, or bind `dive: []`.
+- A `Dock` and a `Ship` now draw a ladder by default (and a `Ship` cuts an
+  entry port in its bulwark for it, with no waist cannon in its way):
+  `ladder={false}` keeps the old look.
+- A `Person`'s body carries `userData.figure`, and the `Player` never
+  climbs or hauls itself onto one.
+- **Breaking:** `BuiltCollider` is now a union (`{ cuboid }` or `{ cylinder
+  }`). Code that reads `collider.cuboid` directly must check which one it
+  is.
+- **Breaking:** `StreamOptions` gains required `lod`, `budget` and
+  `instance` fields. Hand-built options need them; `DEFAULT_STREAM` has
+  them.
+- `Barrel`'s collider is an upright cylinder round its belly instead of a
+  convex hull.
+- Contract: instancing repeated geometry inside a component is now a MUST.
+  Anything placed in a streamed world needs a footprint (a composite's
+  `bounds`, a component's `bounds`, or a `size` prop). A `build` must
+  survive a structured clone, and LOD tiers may change only parts. New
+  §10 rule: a climbable publishes itself with `useLadderBody` and keeps
+  its collider behind its rungs.
 
 ### Fixed
 

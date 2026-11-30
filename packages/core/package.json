@@ -36,6 +36,10 @@
     "./editor": {
       "types": "./src/editor.ts",
       "default": "./src/editor.ts"
+    },
+    "./worker": {
+      "types": "./src/worker.ts",
+      "default": "./src/worker.ts"
     }
   },
   "publishConfig": {
@@ -54,6 +58,10 @@
       "./editor": {
         "types": "./dist/editor.d.ts",
         "default": "./dist/editor.js"
+      },
+      "./worker": {
+        "types": "./dist/worker.d.ts",
+        "default": "./dist/worker.js"
       }
     }
   },

@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Dynamic, rng, skipMirrors, useWorld, type Vec3 } from '@runek/core'
+import { Dynamic, rng, skipMirrors, useWorld, type Vec3, waterAt } from '@runek/core'
 import { useEffect, useMemo, useRef } from 'react'
 import {
   BoxGeometry,
@@ -11,6 +11,7 @@ import {
   type Group,
   type InstancedMesh,
   LatheGeometry,
+  Matrix4,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
@@ -52,6 +53,20 @@ export interface CrowdProps {
 
 /** Coats: dark cloth, as the district wears it. */
 const COATS = ['#16141c', '#1d1f22', '#2a120c', '#33363b', '#42464a', '#20242a']
+// A walker whose lane runs into water swims across it: lying forward by `SWIM_TIP` (radians)
+// about a point `SWIM_PIVOT` of the way up the figure, that point `SWIM_DEPTH` under the surface
+// (parts of the figure's height), from where the water is over half its height. Figures are
+// `FIGURE` meters tall before their own scale.
+const SWIM_TIP = 1.35
+const SWIM_PIVOT = 0.55
+const SWIM_DEPTH = 0.1
+const FIGURE = 1.75
+
+const smooth = (v: number) => {
+  const c = Math.min(Math.max(v, 0), 1)
+  return c * c * (3 - 2 * c)
+}
+
 /** The one lit thing each of them carries: a tag at the collar, in a lamp color. */
 const TAGS = ['#ffa64d', '#ff6418', '#39ff88', '#b967ff', '#f4f6fb', '#dfe8ff']
 
@@ -113,7 +128,9 @@ function coatGeometry(): BufferGeometry {
  * each with one small light at the collar. Where each one is comes from the world clock and
  * `seed` alone (contract §2), so every player sees the same crowd and nothing is simulated or
  * sent. They are scenery: no collider, nobody to talk to, and the server knows nothing of them.
- * A walker steps aside for the player rather than walk through them.
+ * A walker steps aside for the player rather than walk through them, and where its lane runs
+ * into water (an `Ocean`, a `Lake`, a `Pool`) deeper than half its height it swims that stretch,
+ * lying forward at the surface with its legs kicking.
  *
  * Three instanced draws however many walk (coats, legs, collar lights), left out of the world's
  * mirrors.
@@ -131,7 +148,7 @@ export function Crowd({
   spread = 0.9,
   berth = 1.3,
 }: CrowdProps) {
-  const { unit, player, now = Date.now } = useWorld()
+  const { unit, player, waters, now = Date.now } = useWorld()
   const root = useRef<Group>(null)
   const ladder = useLadder()
   const coats = useRef<InstancedMesh>(null)
@@ -223,6 +240,16 @@ export function Crowd({
 
   const at = useMemo(() => new Object3D(), [])
   const self = useMemo(() => new Vector3(), [])
+  const swim = useMemo(
+    () => ({
+      ground: new Vector3(),
+      sample: { level: 0, swell: 0 },
+      body: new Matrix4(),
+      part: new Matrix4(),
+      turn: new Matrix4(),
+    }),
+    [],
+  )
   useFrame(() => {
     const coat = coats.current
     const leg = legs.current
@@ -232,6 +259,8 @@ export function Crowd({
     const anchor = player?.current
     // The player in the crowd's own frame, where the lanes are.
     if (anchor) root.current?.worldToLocal(anchor.getWorldPosition(self))
+    const wet = !!waters?.size && root.current
+    if (wet) root.current?.updateWorldMatrix(true, false)
     for (let i = 0; i < walkers.length; i++) {
       const w = walkers[i]
       const path = paths[w.lane]
@@ -276,6 +305,50 @@ export function Crowd({
       z -= dx * aside
       const phase = (along / w.stride) * Math.PI * 2
       const bob = Math.abs(Math.sin(phase)) * 0.025 * w.tall * unit
+      const tall = FIGURE * w.tall * unit
+
+      // In water over half its height it lies forward and swims at the surface, easing over
+      // as the water deepens: placed by where it is alone, like the rest of it.
+      let swum = 0
+      let surface = 0
+      if (wet && root.current) {
+        const ground = root.current.localToWorld(swim.ground.set(x, path.y, z))
+        const water = waterAt(waters, ground.x, ground.y + tall, ground.z, swim.sample)
+        if (water) {
+          swum = smooth(((water.level - ground.y) / tall - 0.4) / 0.2)
+          surface = path.y + water.level + water.swell - ground.y
+        }
+      }
+      if (swum > 0) {
+        const pivot = SWIM_PIVOT * tall
+        const base = Math.max(path.y, surface - SWIM_DEPTH * tall - pivot)
+        const y = path.y + (base - path.y) * swum
+        // A crawl's roll from side to side, and legs that flutter fast.
+        const stroke = (along / (0.9 * tall)) * Math.PI * 2
+        swim.body
+          .makeRotationY(heading)
+          .setPosition(x, y, z)
+          .multiply(swim.turn.makeTranslation(0, pivot, 0))
+          .multiply(swim.turn.makeRotationX(SWIM_TIP * swum))
+          .multiply(swim.turn.makeRotationY(0.3 * swum * Math.sin(stroke)))
+          .multiply(swim.turn.makeTranslation(0, -pivot, 0))
+        const place = (px: number, py: number, pz: number, kick: number) => {
+          swim.part.makeRotationX(kick).setPosition(px, py, pz)
+          swim.part.premultiply(swim.body)
+          return swim.part.multiply(
+            swim.turn.makeScale(w.tall * unit, w.tall * unit, w.tall * unit),
+          )
+        }
+        coat.setMatrixAt(i, place(0, 0, 0, 0))
+        tag.setMatrixAt(i, place(0, 1.36 * w.tall * unit, 0.118 * w.tall * unit, 0))
+        for (let side = 0; side < 2; side++) {
+          const out = (side ? -0.085 : 0.085) * w.tall * unit
+          const kick = Math.sin(stroke * 3 + side * Math.PI) * 0.35 * swum
+          const walk = Math.sin(phase + side * Math.PI) * 0.55 * (1 - swum)
+          leg.setMatrixAt(i * 2 + side, place(out, 0.5 * w.tall * unit, 0, kick + walk))
+        }
+        continue
+      }
 
       at.position.set(x, path.y + bob, z)
       at.rotation.set(0, heading, 0)

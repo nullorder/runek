@@ -1,6 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
-import { type Built, buildOf, cachedBuild, shapeGeometry, shapeKey } from './build'
+import {
+  type Built,
+  boundsOf,
+  buildKey,
+  buildOf,
+  cachedBuild,
+  lodOf,
+  lodTier,
+  recallBuild,
+  rememberBuild,
+  shapeGeometry,
+  shapeKey,
+} from './build'
 import { DEFAULT_PALETTE } from './palette'
+import type { Vec3 } from './types'
 
 const ctx = { unit: 1, palette: DEFAULT_PALETTE }
 
@@ -38,5 +51,59 @@ describe('builds (#64)', () => {
     cachedBuild('Thing', build, { size: 2 }, { ...ctx, unit: 2 })
     cachedBuild('Other', build, { size: 2 }, ctx)
     expect(build).toHaveBeenCalledTimes(4)
+  })
+})
+
+describe('LOD tiers and footprints (#64)', () => {
+  const spec = { simple: 20, none: 60 }
+
+  it('picks a tier by distance, with hysteresis toward finer tiers', () => {
+    expect(lodTier(spec, 10)).toBe('full')
+    expect(lodTier(spec, 25)).toBe('simple')
+    expect(lodTier(spec, 70)).toBe('none')
+    // Coming back in, a node stays coarse until it is clearly nearer than the line.
+    expect(lodTier(spec, 19, 'simple')).toBe('simple')
+    expect(lodTier(spec, 17, 'simple')).toBe('full')
+    expect(lodTier(spec, 58, 'none')).toBe('none')
+    expect(lodTier(spec, 50, 'none')).toBe('simple')
+  })
+
+  it('scales distances, keeps everything full at scale 0 or without tiers', () => {
+    expect(lodTier(spec, 25, 'full', 2)).toBe('full')
+    expect(lodTier(spec, 25, 'full', 0.5)).toBe('simple')
+    expect(lodTier(spec, 500, 'full', 0)).toBe('full')
+    expect(lodTier(undefined, 500)).toBe('full')
+    expect(lodTier({ none: 30 }, 25)).toBe('full')
+    expect(lodTier({ none: 30 }, 35)).toBe('none')
+  })
+
+  it('reads declared tiers and bounds off a component', () => {
+    const Thing = Object.assign(() => null, {
+      lod: spec,
+      bounds: (p: Record<string, unknown>) => [Number(p.length ?? 1), 1, 0.5] as Vec3,
+    })
+    expect(lodOf(Thing)).toBe(spec)
+    expect(lodOf(() => null)).toBeUndefined()
+    expect(boundsOf(Thing, { length: 3 })).toEqual([3, 1, 0.5])
+    expect(boundsOf(Object.assign(() => null, { bounds: [2, 2, 2] }))).toEqual([2, 2, 2])
+    expect(boundsOf(() => null)).toBeUndefined()
+  })
+
+  it('keys a simple tier apart from the full build', () => {
+    const props = { size: 2, position: [1, 0, 1] }
+    expect(buildKey('Thing', props, ctx)).toBe(buildKey('Thing', { size: 2 }, ctx))
+    expect(buildKey('Thing', props, { ...ctx, lod: 'full' })).toBe(buildKey('Thing', props, ctx))
+    expect(buildKey('Thing', props, { ...ctx, lod: 'simple' })).not.toBe(
+      buildKey('Thing', props, ctx),
+    )
+    const built: Built = { parts: [] }
+    rememberBuild('remembered', built)
+    expect(recallBuild('remembered')).toBe(built)
+  })
+
+  it('builds a torus shape', () => {
+    const torus = shapeGeometry({ torus: [0.3, 0.02, 6, 14] })
+    expect(torus.type).toBe('TorusGeometry')
+    expect(shapeGeometry({ torus: [0.3, 0.02, 6, 14] })).toBe(torus)
   })
 })

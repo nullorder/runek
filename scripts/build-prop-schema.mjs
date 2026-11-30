@@ -326,6 +326,7 @@ for (const prop of registryObject().properties) {
       kind: 'composite',
       seeded: true,
       ...(def.description ? { doc: def.description } : {}),
+      ...(def.bounds ? { bounds: def.bounds } : {}),
       props: {
         position: { type: 'vec3', optional: true },
         rotation: { type: 'vec3', optional: true },

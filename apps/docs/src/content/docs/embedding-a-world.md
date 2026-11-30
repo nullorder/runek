@@ -55,6 +55,29 @@ export function RoomPage() {
 
 The editor ships from its own entry, `@runek/core/editor`, and is the only part that imports `leva`. An app that never mounts `WorldEditor` doesn't need `leva` installed.
 
+## Builds in a worker
+
+A world that streams (`"stream": true`, see [worlds as data](/docs/worlds-as-data)) builds the components that export a `build` as you move. Those builds are plain data, so they can run off the main thread. Only your bundler knows where your components live, so the worker module is yours, and two lines long:
+
+```ts
+// builds.worker.ts
+import { serveBuilds } from '@runek/core/worker'
+import { registry } from './runek/registry'
+
+serveBuilds(registry)
+```
+
+Hand the world a factory for it, written where your bundler can see the URL (Vite, webpack 5, Rollup and esbuild all understand this form):
+
+```tsx
+const buildWorker = () =>
+  new Worker(new URL('./builds.worker.ts', import.meta.url), { type: 'module' })
+
+<WorldRenderer data={world} registry={registry} buildWorker={buildWorker} />
+```
+
+`buildWorker` is also a prop of `<WorldNodes>`. Keep the factory stable (a module-level function, as above), since a new one starts a new worker. Builds are cached by their props, so a street of identical crates builds once. Nothing waits on the worker: a type it can't build (not in what you passed `serveBuilds`, or one that throws there) builds on the main thread from then on, and if the worker fails to start, every build does. In development, Vite's React plugin adds a refresh preamble to every `.tsx` module that reads `window`, which a worker doesn't have; import a module that sets `globalThis.window ??= globalThis` before your components in the worker (the workshop's `builds.worker.ts` does). Production builds don't need it. Under a strict policy the worker is a script from your own origin, so `script-src 'self'` (or `worker-src`) covers it.
+
 ## Input that yields to the page
 
 `World` reads the keyboard from the whole window, but never keys aimed at a text field, a select, or editable text, so typing "wasd" into a composer beside the canvas never walks the avatar. Pointer look listens on the canvas only, so panels drawn over it already take the pointer.
@@ -171,11 +194,24 @@ Open water needs no wiring: an `Ocean`, a `Lake` and a `Pool` publish where thei
 - **Swimming.** Where the still water is over half the avatar's height it floats, its eye just over the surface, riding the swell the water draws. `swimSpeed` (1.5 m/s) is the cruise and `swimSprintSpeed` (2.6 m/s) the pace with the `run` key. It stands again where the water is a little shallower than it started swimming in, so a sloping beach doesn't flip it back and forth.
 - **Diving.** Leaving the ground over water at least a body deep, moving, with the feet 0.3 m or more over the surface, is a dive: head first, a glide under the surface, then up. From a standstill the avatar drops in feet first.
 - **Going under.** Hold the `dive` control (C by default) and a swimmer goes down at the swimming speed, as far as the bed, steering with the movement keys as it does at the surface. Let go and it floats back up. Held through a dive, it carries on down.
-- **Getting out.** A beach walks out. Swimming into a bank, a step or a ledge up to 0.6 m over the surface (a pool's rim, a low dock) lifts the avatar onto it. Over a wall (a ledge out of the water whose top stands 0.9 m or more over the bed) that is a climb, taking about a second.
+- **Getting out.** A beach walks out. Swimming into a bank, a step or a ledge up to 0.9 m over the surface (a pool's rim, a dock, a jetty's edge) lifts the avatar onto it. Over a wall (a ledge out of the water whose top stands 0.9 m or more over the bed) it hauls itself out, taking about a second. Anything higher, a ship's side, wants a ladder (see below).
 
-A `Person` body does the strokes: it treads water when still, swims breaststroke at a cruise and a front crawl at a sprint, makes an arrow of itself for a dive, pulls and kicks its way along under water, and climbs out hands first, pressing up and bringing a knee onto the top. Every other `Person` follows the same half-height rule on its own: one placed in deep water treads at the surface, and a walker swims the stretch of its route that crosses water. `swim={false}` on a `Player` or a `Person` leaves water as something to look at.
+A `Person` body does the strokes. Each figure has a seeded habit: most tread water when still, swim breaststroke at a cruise and a front crawl at a sprint; some dog paddle or swim backstroke, some swim butterfly flat out, and some lie back and float when still. `stroke` on a `Person` picks one instead (`'breast'`, `'crawl'`, `'back'`, `'fly'`, `'paddle'`, or `'float'`, which floats still and swims backstroke). It makes an arrow of itself for a dive, pulls and kicks its way along under water, and hauls out hands first, pressing up and bringing a knee onto the top. Every other `Person` follows the same half-height rule on its own: one placed in deep water treads (or floats) at the surface, and a walker swims the stretch of its route that crosses water. A figure swimming on its own body lifts its collider to the surface with it, so the avatar swims into it rather than over it, and walkers steer round one placed in the water. A `Crowd` whose lane runs through water swims that stretch too. `swim={false}` on a `Player` or a `Person` leaves water as something to look at.
 
-`playerMotion.swim` is `'swim'`, `'dive'`, `'glide'`, `'under'`, `'climb'` or `null`; `immersion` is how much of the body is under the still water (0 to 1); `submerged` is how far it is below where it floats, or during a `'climb'` how far its feet still are under the top. A pose source that wants to do the strokes itself adds a `swim(ctx, out)` method beside `update` and reads `ctx.swim`; without one it isn't asked while its figure is in the water, and the built-in strokes play.
+`playerMotion.swim` is `'swim'`, `'dive'`, `'glide'`, `'under'` or `null`; `immersion` is how much of the body is under the still water (0 to 1); `submerged` is how far it is below where it floats. While the body hauls itself up over an edge (out of the water, onto a ledge, over a ladder's head), `playerMotion.ledge` is how far its feet still are under the top. A pose source that wants to do the strokes itself adds a `swim(ctx, out)` method beside `update` and reads `ctx.swim`; without one it isn't asked while its figure is in the water, and the built-in strokes play.
+
+## Ladders and ledges
+
+A `Ladder` (and the boarding ladder down a `Ship`'s side, and the one at the end of a `Dock`) publishes where it stands, and the `Player` climbs it with nothing wired per world:
+
+- **Taking hold.** Push at a ladder from in front of it: on the ground, in the air, or swimming up to one that reaches into the water.
+- **Climbing.** Pushing at it climbs (1.2 m/s, `climbSpeed`; half again with the `run` key) and pushing away goes down. At the foot a push away steps off onto the ground, or in water lets go into it. The jump key lets go, pushing off.
+- **The head.** With a landing behind it (a deck, a roof, a dock), climbing past the head steps over onto the landing. From the landing, walking out over the edge at the head steps back down onto the ladder.
+- **Ledges.** A jump at a wall whose top comes within reach of the hands (up to about 1.15 times the avatar's height over its feet) catches the top and pulls the avatar up onto it.
+
+`climb={false}` on the `Player` leaves ladders and ledges alone. `playerMotion.climb` is how far up a ladder the body is, or `null` off one, and a `Person` body climbs hand over hand by it; an app that holds the avatar on a ladder of its own with `PlayerControl.pin` (`climb` on the pin) gets the same climbing cycle. A component of your own becomes climbable with one call (see [the world provider](/docs/the-world-provider)).
+
+A `Person`'s raised collider and every other figure's body are left out of what the avatar climbs and hauls onto.
 
 ### The camera in the water
 

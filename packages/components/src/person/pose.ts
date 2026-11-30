@@ -33,17 +33,21 @@ export interface PoseContext {
    *  turn toward its left. A carrying `Player` sets it in first person when the avatar backs up or
    *  steps aside at a walk without turning, so a source can pick a backpedal or a sidestep. */
   course: number
-  /** How far up a ladder the body has climbed, in world units, while a carrier holds it on one
-   *  (`PlayerControl.pin`). The climbing cycle follows it. Null when not climbing. */
+  /** How far up a ladder the body has climbed, in world units, while its carrier is on one (a
+   *  `Player` that took hold of a ladder, or one an app holds there with `PlayerControl.pin`).
+   *  The built-in climbing cycle follows it. Null when not climbing. */
   climb: number | null
+  /** While the body hauls itself up over an edge (out of the water onto a rim or a dock, onto a
+   *  wall it jumped at, over a ladder's head): how far the top still is over its feet, in world
+   *  units. Null otherwise. */
+  ledge: number | null
   /** What the figure is doing in water: `swim` afloat, `dive` in the air head first on its way
-   *  in, `glide` under the surface after a dive, `under` swimming down or along beneath it,
-   *  `climb` getting out over a wall. Null on land and while it wades. The figure lies down and
-   *  keeps to the surface by itself; a source's `swim` fills the stroke. */
+   *  in, `glide` under the surface after a dive, `under` swimming down or along beneath it. Null
+   *  on land and while it wades. The figure lies down and keeps to the surface by itself; a
+   *  source's `swim` fills the stroke. */
   swim: PlayerSwim | null
   /** How far a swimming figure is under the height it rests at, in world units: more than 0
-   *  after a dive, a drop into the water or a swim down, less while it is over it. During a
-   *  `climb`: how far the top of the wall still is over its feet. */
+   *  after a dive, a drop into the water or a swim down, less while it is over it. */
   submerged: number
   /** Where the figure stands in the world this frame, for a source that places footfalls. */
   position: [number, number, number]

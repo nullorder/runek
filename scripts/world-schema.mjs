@@ -186,7 +186,7 @@ export function worldSchema(components) {
       },
       stream: {
         description:
-          'Mount only the nodes near the viewer, for dense worlds: true, or { radius, cell } in units.',
+          'Mount only the nodes near the viewer, for dense worlds: true, or { radius, cell, build, lod, budget, instance }.',
         anyOf: [
           { type: 'boolean' },
           {
@@ -198,6 +198,25 @@ export function worldSchema(components) {
                 type: 'boolean',
                 default: true,
                 description: 'Mount components that have a build function without React.',
+              },
+              lod: {
+                type: 'number',
+                minimum: 0,
+                default: 1,
+                description:
+                  "Stretch components' declared LOD distances by this much; 0 draws everything at full detail.",
+              },
+              budget: {
+                type: 'number',
+                exclusiveMinimum: 0,
+                description:
+                  'The most built nodes drawn at full detail, nearest first; the rest draw a simple tier where offered.',
+              },
+              instance: {
+                type: 'boolean',
+                default: true,
+                description:
+                  'Draw identical built parts across nodes as one instanced mesh per cell.',
               },
             },
             additionalProperties: false,

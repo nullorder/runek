@@ -5,6 +5,7 @@ import {
   CylinderGeometry,
   PlaneGeometry,
   SphereGeometry,
+  TorusGeometry,
 } from 'three'
 import type { LightLook } from './light'
 import type { MaterialLook } from './material'
@@ -17,6 +18,9 @@ export type BuiltShape =
   | { cylinder: [radiusTop: number, radiusBottom: number, height: number, segments?: number] }
   | { sphere: [radius: number, widthSegments?: number, heightSegments?: number] }
   | { plane: [width: number, height: number] }
+  | {
+      torus: [radius: number, tube: number, radialSegments?: number, tubularSegments?: number]
+    }
   | {
       arrays: {
         position: Float32Array
@@ -36,9 +40,12 @@ export interface BuiltPart {
   receiveShadow?: boolean
 }
 
-/** A fixed collider, in the node's own space: a box by its half extents. */
-export interface BuiltCollider {
-  cuboid: Vec3
+/** A fixed collider, in the node's own space: a box by its half extents, or an upright
+ *  cylinder by its half height and radius. */
+export type BuiltCollider = (
+  | { cuboid: Vec3 }
+  | { cylinder: [halfHeight: number, radius: number] }
+) & {
   position?: Vec3
   rotation?: Vec3
 }
@@ -62,10 +69,71 @@ export interface Built {
   lights?: BuiltLight[]
 }
 
+/** How much of a node a streamed world draws: everything, a cheaper stand-in, or nothing. */
+export type LodTier = 'full' | 'simple' | 'none'
+
 /** What a build reads from the world: the same values its React form reads from `useWorld()`. */
 export interface BuildContext {
   unit: number
   palette: WorldPalette
+  /** The tier to build. Unset or `full` is the whole thing (what the React form draws); `simple`
+   *  is asked for only by a component that declares it in `lod`. */
+  lod?: Exclude<LodTier, 'none'>
+}
+
+/**
+ * The detail tiers a component with a `build` offers a streamed world, as distances in units
+ * from the viewer to the node's footprint: past `simple` it is built with `ctx.lod = 'simple'`,
+ * past `none` it isn't drawn. A tier changes only what is drawn: colliders and lights stay the
+ * full build's. `Component.lod = { simple: 25, none: 90 }`.
+ */
+export interface LodSpec {
+  simple?: number
+  none?: number
+}
+
+/** A node switches back to a finer tier only once it is this much nearer than the tier's
+ *  distance, so a viewer standing on the line doesn't make it flicker. */
+export const LOD_HYSTERESIS = 0.9
+
+/** A registry component's declared tiers. */
+export function lodOf(entry: unknown): LodSpec | undefined {
+  const lod = (entry as { lod?: unknown } | undefined)?.lod
+  return lod && typeof lod === 'object' ? (lod as LodSpec) : undefined
+}
+
+/**
+ * The tier for a node `distance` units away, given the one it is drawn at now. `scale`
+ * stretches every declared distance (a world's `stream.lod`); 0 keeps everything full.
+ */
+export function lodTier(
+  spec: LodSpec | undefined,
+  distance: number,
+  current: LodTier = 'full',
+  scale = 1,
+): LodTier {
+  if (!spec || !(scale > 0)) return 'full'
+  const past = (at: number | undefined, tier: LodTier) => {
+    if (at === undefined) return false
+    const rank = { full: 0, simple: 1, none: 2 }
+    // Already this coarse or coarser: stays until clearly nearer.
+    const edge = rank[current] >= rank[tier] ? at * scale * LOD_HYSTERESIS : at * scale
+    return distance > edge
+  }
+  if (past(spec.none, 'none')) return 'none'
+  if (past(spec.simple, 'simple')) return 'simple'
+  return 'full'
+}
+
+/** A footprint a component declares for streaming: a fixed `[w, h, d]` in units, or one from its
+ *  props. */
+export type BoundsSpec = Vec3 | ((props: Record<string, unknown>) => Vec3)
+
+/** A registry component's declared footprint, for its props. */
+export function boundsOf(entry: unknown, props: Record<string, unknown> = {}): Vec3 | undefined {
+  const bounds = (entry as { bounds?: unknown } | undefined)?.bounds
+  if (typeof bounds === 'function') return (bounds as (p: Record<string, unknown>) => Vec3)(props)
+  return Array.isArray(bounds) && bounds.length === 3 ? (bounds as Vec3) : undefined
 }
 
 /**
@@ -116,7 +184,10 @@ export function shapeGeometry(shape: BuiltShape): BufferGeometry {
       const [radius, w = 16, h = 12] = shape.sphere
       geometry = new SphereGeometry(radius, w, h)
     } else if ('plane' in shape) geometry = new PlaneGeometry(...shape.plane)
-    else {
+    else if ('torus' in shape) {
+      const [radius, tube, radial = 8, tubular = 24] = shape.torus
+      geometry = new TorusGeometry(radius, tube, radial, tubular)
+    } else {
       const { position, normal, uv, index } = shape.arrays
       geometry = new BufferGeometry()
       geometry.setAttribute('position', new BufferAttribute(position, 3))
@@ -139,6 +210,26 @@ export function shapeGeometryCount() {
 const builds = new Map<string, Built>()
 const MAX_BUILDS = 4096
 
+/** What a build is remembered by: the component, its props (placement aside) and the context. */
+export function buildKey(type: string, props: Record<string, unknown>, ctx: BuildContext): string {
+  const { position: _p, rotation: _r, children: _c, ...shape } = props
+  const tier = ctx.lod && ctx.lod !== 'full' ? `|${ctx.lod}` : ''
+  return `${type}|${ctx.unit}|${JSON.stringify(ctx.palette)}${tier}|${JSON.stringify(shape)}`
+}
+
+/** A build made before under `key`, or undefined. */
+export function recallBuild(key: string): Built | undefined {
+  return builds.get(key)
+}
+
+/** Remember a build under `key` (a worker's result, say), dropping the oldest past the cap. */
+export function rememberBuild(key: string, built: Built) {
+  if (!builds.has(key) && builds.size >= MAX_BUILDS) {
+    builds.delete(builds.keys().next().value as string)
+  }
+  builds.set(key, built)
+}
+
 /**
  * `build(props, ctx)`, remembered by its inputs: identical nodes (a street of the same crate)
  * build once. Keyed on the component, its props and the context.
@@ -149,13 +240,11 @@ export function cachedBuild(
   props: Record<string, unknown>,
   ctx: BuildContext,
 ): Built {
-  const { position: _p, rotation: _r, ...shape } = props
-  const key = `${type}|${ctx.unit}|${JSON.stringify(ctx.palette)}|${JSON.stringify(shape)}`
+  const key = buildKey(type, props, ctx)
   let built = builds.get(key)
   if (!built) {
     built = build(props, ctx)
-    if (builds.size >= MAX_BUILDS) builds.delete(builds.keys().next().value as string)
-    builds.set(key, built)
+    rememberBuild(key, built)
   }
   return built
 }

@@ -44,6 +44,8 @@ export interface ComponentSchema {
   doc?: string
   props: Record<string, PropSchema>
   defs?: Record<string, ObjectDef>
+  /** A composite's footprint `[w, h, d]` in units, what a streamed world indexes it by. */
+  bounds?: [number, number, number]
 }
 
 /** Keyed by the world-data `type` (`Bookshelf`). */

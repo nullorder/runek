@@ -31,8 +31,8 @@ function row(z0: number, z1: number, n: number): number[] {
 }
 
 /** Cannons run out at a port each: `count` a side on the gun deck, fewer along the waist, none
- *  in the gangway's way. Which lids stand open is seeded. */
-export function gunLayout(lay: ShipLayout, count: number, gap: Gap | null, seed: number): Gun[] {
+ *  in the way of the gangway or an entry port. Which lids stand open is seeded. */
+export function gunLayout(lay: ShipLayout, count: number, gaps: Gap[], seed: number): Gun[] {
   if (count <= 0) return []
   const s = lay.shape
   const { gun, main } = LEVEL
@@ -54,11 +54,8 @@ export function gunLayout(lay: ShipLayout, count: number, gap: Gap | null, seed:
   place(row(za + 3.2, zb - 4.5, Math.round(count)), gun, gun + 0.75)
   const waist = Math.max(2, Math.round(count * 0.4))
   const zw = row(lay.quarterStairs[0].z1 + 0.9, lay.foreStairs[0].z0 - 0.9, waist)
-  place(
-    zw,
-    main,
-    main + 0.6,
-    (side, z) => !!gap && side === gap.side && Math.abs(z - lay.gangway.z) < 1.4,
+  place(zw, main, main + 0.6, (side, z) =>
+    gaps.some((gap) => side === gap.side && z > gap.z0 - 0.6 && z < gap.z1 + 0.6),
   )
   return out
 }

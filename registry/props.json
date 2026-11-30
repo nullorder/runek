@@ -319,7 +319,7 @@
   "Barrel": {
     "kind": "component",
     "seeded": false,
-    "doc": "A staved barrel: two frustums bellied at the middle, banded by metal hoops.\nA convex-hull collider matches the bulge. Crate's round sibling.",
+    "doc": "A staved barrel: two frustums bellied at the middle, banded by metal hoops. A\ncylinder collider round the bulge. Crate's round sibling.",
     "props": {
       "position": {
         "type": "vec3",
@@ -2411,7 +2411,7 @@
   "Crowd": {
     "kind": "component",
     "seeded": true,
-    "doc": "People on the street, in bulk: hooded figures in long coats walking their lanes there and back,\neach with one small light at the collar. Where each one is comes from the world clock and\n`seed` alone (contract §2), so every player sees the same crowd and nothing is simulated or\nsent. They are scenery: no collider, nobody to talk to, and the server knows nothing of them.\nA walker steps aside for the player rather than walk through them.\n\nThree instanced draws however many walk (coats, legs, collar lights), left out of the world's\nmirrors.\nLit like any matte surface, so lamps, signs and fog carry them. Built as a far tier: up close\nthey are a shape in a coat with no face under the hood, and a world that wants a face puts a\n`Person` there.",
+    "doc": "People on the street, in bulk: hooded figures in long coats walking their lanes there and back,\neach with one small light at the collar. Where each one is comes from the world clock and\n`seed` alone (contract §2), so every player sees the same crowd and nothing is simulated or\nsent. They are scenery: no collider, nobody to talk to, and the server knows nothing of them.\nA walker steps aside for the player rather than walk through them, and where its lane runs\ninto water (an `Ocean`, a `Lake`, a `Pool`) deeper than half its height it swims that stretch,\nlying forward at the surface with its legs kicking.\n\nThree instanced draws however many walk (coats, legs, collar lights), left out of the world's\nmirrors.\nLit like any matte surface, so lamps, signs and fog carry them. Built as a far tier: up close\nthey are a shape in a coat with no face under the hood, and a world that wants a face puts a\n`Person` there.",
     "props": {
       "position": {
         "type": "vec3",
@@ -2844,7 +2844,7 @@
   "Dock": {
     "kind": "component",
     "seeded": true,
-    "doc": "A plank jetty on pilings that reaches out over water. The deck is the gameplay surface\n(a few collider slabs, not one per plank, like `Bridge`); the pilings, side stringers, and\nthe two seaward mooring posts are decorative. The local origin sits at the deck surface on\nthe shore end, so `position` is where the jetty meets land and it runs out along local +Z.",
+    "doc": "A plank jetty on pilings that reaches out over water. The deck is the gameplay surface\n(a few collider slabs, not one per plank, like `Bridge`); the pilings, side stringers, and\nthe two seaward mooring posts are decorative, and a `Ladder` goes down the seaward end into\nthe water. The local origin sits at the deck surface on the shore end, so `position` is where\nthe jetty meets land and it runs out along local +Z.",
     "props": {
       "length": {
         "type": "number",
@@ -2868,6 +2868,12 @@
         "type": "color",
         "doc": "Deck color; defaults to the world palette's `wood`.",
         "optional": true
+      },
+      "ladder": {
+        "type": "boolean",
+        "doc": "A steel ladder down the seaward end into the water, so a swimmer can climb back up.",
+        "optional": true,
+        "default": true
       },
       "position": {
         "type": "vec3",
@@ -4102,6 +4108,11 @@
     "kind": "composite",
     "seeded": true,
     "doc": "A two-level dwelling arranged from parts: wall rings with door and window openings, a staircase through the upper floor, a gable roof, and a plant by the door.",
+    "bounds": [
+      9.6,
+      7.2,
+      7.6
+    ],
     "props": {
       "position": {
         "type": "vec3",
@@ -4372,6 +4383,94 @@
     "name": "kitchen-units",
     "category": "interiors",
     "description": "A fitted kitchen run: seeded door and drawer fronts under one worktop, an optional sink and a hob over an oven, wall units with a hood, and an overhang for an island. One cuboid collider."
+  },
+  "Ladder": {
+    "kind": "component",
+    "seeded": true,
+    "doc": "A ladder the `Player` climbs: push at it to take hold and climb, push away to go down, the jump\nkey to let go. At its head, with a landing behind it (a deck, a roof, a dock), the climber\nsteps over onto it, and from there walking out over the edge at the head steps back down onto\nit. One that reaches into water is taken hold of from the water. The rungs are instanced; the\ncollider is one slab in the ladder's plane. The origin is the middle of the foot, the face\nlooks along local +Z, and the head leans back toward −Z by `lean`.",
+    "props": {
+      "height": {
+        "type": "number",
+        "doc": "From the foot to the head, along the rails, in units: the head is where a climber steps off\nonto the landing behind it.",
+        "optional": true,
+        "default": 3
+      },
+      "width": {
+        "type": "number",
+        "doc": "Between the rails, in units.",
+        "optional": true,
+        "default": 0.5
+      },
+      "rung": {
+        "type": "number",
+        "doc": "From one rung to the next, in units.",
+        "optional": true,
+        "default": 0.3
+      },
+      "lean": {
+        "type": "number",
+        "doc": "How far the head leans back from upright, in radians, toward local −Z (a ladder propped\nagainst a wall). 0 stands it upright, as one fixed to a wall or a hull.",
+        "optional": true,
+        "default": 0
+      },
+      "rails": {
+        "type": "number",
+        "doc": "How far the rails rise over the head, in units: handholds for stepping off and on.",
+        "optional": true,
+        "default": 0
+      },
+      "kind": {
+        "type": "enum",
+        "options": [
+          "metal",
+          "wood",
+          "rope"
+        ],
+        "doc": "Steel tube, timber, or rope sides with wooden rungs.",
+        "optional": true,
+        "default": "metal"
+      },
+      "color": {
+        "type": "color",
+        "doc": "Rails and rungs; defaults to the world palette's `metal` or `wood`.",
+        "optional": true
+      },
+      "collider": {
+        "type": "boolean",
+        "doc": "Solid, so it stands in the way. The ladder can be climbed either way.",
+        "optional": true,
+        "default": true
+      },
+      "position": {
+        "type": "vec3",
+        "doc": "Position [x, y, z] in units (1 unit = 1 m, Y-up).",
+        "optional": true,
+        "default": [
+          0,
+          0,
+          0
+        ]
+      },
+      "rotation": {
+        "type": "vec3",
+        "doc": "Euler rotation [x, y, z] in radians.",
+        "optional": true,
+        "default": [
+          0,
+          0,
+          0
+        ]
+      },
+      "seed": {
+        "type": "number",
+        "doc": "Seed for the deterministic variation: same seed, same result.",
+        "optional": true,
+        "default": 1
+      }
+    },
+    "name": "ladder",
+    "category": "structures",
+    "description": "A climbable ladder (steel, timber or rope): the Player takes hold by pushing at it, climbs, and steps over its head onto the landing behind; one reaching into water is climbed out of it. Instanced rungs, one slab collider."
   },
   "Lake": {
     "kind": "component",
@@ -5912,6 +6011,21 @@
         "optional": true,
         "default": true
       },
+      "stroke": {
+        "type": "enum",
+        "options": [
+          "paddle",
+          "auto",
+          "breast",
+          "crawl",
+          "back",
+          "fly",
+          "float"
+        ],
+        "doc": "What it swims. `auto`, its seeded habit: most swim breaststroke and a crawl when hurried\nand tread water when still; some dog paddle or swim backstroke, some swim butterfly flat\nout, some lie back and float. A stroke swims that one whenever it moves; `float` lies on its\nback, still or swimming backstroke.",
+        "optional": true,
+        "default": "auto"
+      },
       "idle": {
         "type": "boolean",
         "doc": "Breathing, weight shift, and blinking.",
@@ -6741,6 +6855,18 @@
         "optional": true,
         "default": 2.6
       },
+      "climb": {
+        "type": "boolean",
+        "doc": "Climb ladders (a `Ladder`, a `Ship`'s side): push at one to take hold, push at it to climb\nand away to go down, the jump key to let go; at its head the avatar steps over onto the\nlanding behind. A jump at a wall whose top comes within reach of the hands pulls the avatar\nup onto it. False leaves ladders as something to look at.",
+        "optional": true,
+        "default": true
+      },
+      "climbSpeed": {
+        "type": "number",
+        "doc": "How fast the avatar goes up and down a ladder, in meters per second; half again with the\n`run` key.",
+        "optional": true,
+        "default": 1.2
+      },
       "underwater": {
         "type": "boolean",
         "doc": "The view from under water: while the camera is below the surface of an `Ocean`, a `Lake`\nor a `Pool`, the world is fogged with the water's color, as far as the water is clear.\nFalse leaves the view as it is above.",
@@ -7553,6 +7679,11 @@
     "kind": "composite",
     "seeded": true,
     "doc": "Four walls and a floor with a front doorway — one Level with an opening. Unpack it to add a ceiling, windows, or more openings.",
+    "bounds": [
+      8,
+      3,
+      8
+    ],
     "props": {
       "position": {
         "type": "vec3",
@@ -7985,6 +8116,12 @@
         "doc": "How far below the main deck the plank's shore end sits, in units: a dock deck's height\nunder the main deck (which stands 4.8 above the waterline).",
         "optional": true,
         "default": 3.8
+      },
+      "ladder": {
+        "type": "boolean",
+        "doc": "Hang a rope boarding ladder down the side across from the gangway, from an entry port in\nthe bulwark to under the waterline, so a swimmer can climb aboard.",
+        "optional": true,
+        "default": true
       },
       "furnish": {
         "type": "boolean",
