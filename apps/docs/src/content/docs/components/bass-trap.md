@@ -12,7 +12,7 @@ order: 100
 npx @runek/cli add bass-trap
 ```
 
-Pulls `@runek/core@^0.19.0`.
+Pulls `@runek/core@^0.19.1`.
 
 ## Use it
 

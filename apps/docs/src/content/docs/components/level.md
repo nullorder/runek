@@ -12,7 +12,7 @@ order: 100
 npx @runek/cli add level
 ```
 
-Pulls `floor`, `wall`, `@runek/core@^0.19.0`.
+Pulls `floor`, `wall`, `@runek/core@^0.19.1`.
 
 ## Use it
 

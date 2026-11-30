@@ -5,7 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/nullorder/runek/compare/v0.19.0...HEAD)
+## [Unreleased](https://github.com/nullorder/runek/compare/v0.19.1...HEAD)
+
+## [0.19.1](https://github.com/nullorder/runek/compare/v0.19.0...v0.19.1) - 2026-11-30
+
+### Fixed
+
+- A `Rift` off to the side of a wide view no longer draws its far end. Its
+  size on screen was taken from how deep into the view it stood, so one
+  nearly level with the camera (first person takes in 140 degrees) read as
+  huge and cost a whole extra scene pass for a sliver at the screen's
+  edge, and two for a pair. It is now sized by how far away it is: the far
+  end draws when the opening is big enough to see, wherever it is on
+  screen.
+- The avatar no longer drops and bobs while a world loads. A `Player` whose
+  spawn point is a little over the floor used to fall to it and settle in
+  view once the ground's collider arrived; ground within 4 m under the
+  spawn point is now ground it starts standing on, at rest (from higher,
+  or over water, it still drops in). And on a slow frame (a hitch as
+  components mount) gravity ran through every physics step while the float
+  spring pushed once, so the capsule fell to the ground and sprang back, as
+  much as 0.3 m; the spring now keeps up with every step, and the avatar
+  rides at the same height at any frame rate. `PlayerMotion.sag` no longer
+  grows under 60 frames a second.
 
 ## [0.19.0](https://github.com/nullorder/runek/compare/v0.18.0...v0.19.0) - 2026-11-30
 
@@ -185,23 +207,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A `Rift` off to the side of a wide view no longer draws its far end. Its
-  size on screen was taken from how deep into the view it stood, so one
-  nearly level with the camera (first person takes in 140 degrees) read as
-  huge and cost a whole extra scene pass for a sliver at the screen's
-  edge, and two for a pair. It is now sized by how far away it is: the far
-  end draws when the opening is big enough to see, wherever it is on
-  screen.
-- The avatar no longer drops and bobs while a world loads. A `Player` whose
-  spawn point is a little over the floor used to fall to it and settle in
-  view once the ground's collider arrived; ground within 4 m under the
-  spawn point is now ground it starts standing on, at rest (from higher,
-  or over water, it still drops in). And on a slow frame (a hitch as
-  components mount) gravity ran through every physics step while the float
-  spring pushed once, so the capsule fell to the ground and sprang back, as
-  much as 0.3 m; the spring now keeps up with every step, and the avatar
-  rides at the same height at any frame rate. `PlayerMotion.sag` no longer
-  grows under 60 frames a second.
 - `Ocean` and `Lake` stood still under `WebGLRenderer`, and the `Ocean`'s
   horizon ignored the range of the world's fog: react-three-fiber copies
   the uniforms it is handed for a `<shaderMaterial>`, so the clock and the

@@ -12,7 +12,7 @@ order: 100
 npx @runek/cli add rift
 ```
 
-Pulls `sign`, `@react-three/fiber@^9.6.1`, `@react-three/rapier@^2.2.0`, `@runek/core@^0.19.0`, `three@^0.184.0`.
+Pulls `sign`, `@react-three/fiber@^9.6.1`, `@react-three/rapier@^2.2.0`, `@runek/core@^0.19.1`, `three@^0.184.0`.
 
 ## Use it
 
