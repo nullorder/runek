@@ -185,6 +185,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `Rift` off to the side of a wide view no longer draws its far end. Its
+  size on screen was taken from how deep into the view it stood, so one
+  nearly level with the camera (first person takes in 140 degrees) read as
+  huge and cost a whole extra scene pass for a sliver at the screen's
+  edge, and two for a pair. It is now sized by how far away it is: the far
+  end draws when the opening is big enough to see, wherever it is on
+  screen.
 - The avatar no longer drops and bobs while a world loads. A `Player` whose
   spawn point is a little over the floor used to fall to it and settle in
   view once the ground's collider arrived; ground within 4 m under the

@@ -568,12 +568,16 @@ function RiftEnd({
       const w = view.viewport.z
       const h = view.viewport.w
 
-      // The opening's radius on screen, in CSS pixels; fade the live view in as it grows.
+      // The opening's radius on screen, in CSS pixels; fade the live view in as it grows. Sized
+      // by how far away it is, not how deep into the view: a rift off to the side of a wide
+      // view (first person takes in 140 degrees) has almost no depth, and read as huge it drew
+      // the far end for a sliver at the screen's edge. Only a viewer inside it is that close.
       const c = view.point.copy(view.here).applyMatrix4(camera.matrixWorldInverse)
       const p = camera.projectionMatrix.elements
       const radius = R * scale
+      const away = c.length()
       const px =
-        -c.z > radius ? (((radius * p[5]) / -c.z) * (h / 2)) / renderer.getPixelRatio() : Infinity
+        away > radius ? (((radius * p[5]) / away) * (h / 2)) / renderer.getPixelRatio() : Infinity
       view.uLive.value = smoothstep(px, LIVE_SIZE * 0.7, LIVE_SIZE)
       if (view.uLive.value === 0) return
 
