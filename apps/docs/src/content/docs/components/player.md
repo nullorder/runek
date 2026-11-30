@@ -32,7 +32,7 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 
 | Prop | Type | Default | Description |
 |---|---|---|---|
-| `position` | `[x, y, z]` | `[0, 3, 0]` | Position [x, y, z] in units (1 unit = 1 m, Y-up). |
+| `position` | `[x, y, z]` | `[0, 3, 0]` | Where the avatar starts: the middle of its capsule, in units. It waits there until the ground under it has loaded. Ground within 4 meters below is ground it starts standing on, at rest; from higher up, or over water, it drops in. |
 | `seed` | `number` | `1` | Sets how the avatar's splashes scatter. |
 | `view` | `"first" \| "third" \| "overhead"` |  | Camera view: `first` (through the avatar's eyes), `third` (behind it), or `overhead` (high above at a fixed tilt, following it; scroll zooms, WASD walks relative to the screen). Unset defers to the world default (`<World avatar>`); falls back to first-person. An explicit value here always wins. A world `view` control (e.g. `controls: { view: ['KeyV'] }`) cycles the three at runtime. |
 | `yaw` | `number` | `0` | Initial camera yaw in radians (0 faces +z). |

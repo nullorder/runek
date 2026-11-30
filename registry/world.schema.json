@@ -8584,7 +8584,7 @@
           ],
           "minItems": 3,
           "maxItems": 3,
-          "description": "Position [x, y, z] in units (1 unit = 1 m, Y-up).",
+          "description": "Where the avatar starts: the middle of its capsule, in units. It waits there until the\nground under it has loaded. Ground within 4 meters below is ground it starts standing on,\nat rest; from higher up, or over water, it drops in.",
           "default": [
             0,
             3,

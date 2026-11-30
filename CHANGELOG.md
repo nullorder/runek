@@ -185,6 +185,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The avatar no longer drops and bobs while a world loads. A `Player` whose
+  spawn point is a little over the floor used to fall to it and settle in
+  view once the ground's collider arrived; ground within 4 m under the
+  spawn point is now ground it starts standing on, at rest (from higher,
+  or over water, it still drops in). And on a slow frame (a hitch as
+  components mount) gravity ran through every physics step while the float
+  spring pushed once, so the capsule fell to the ground and sprang back, as
+  much as 0.3 m; the spring now keeps up with every step, and the avatar
+  rides at the same height at any frame rate. `PlayerMotion.sag` no longer
+  grows under 60 frames a second.
 - `Ocean` and `Lake` stood still under `WebGLRenderer`, and the `Ocean`'s
   horizon ignored the range of the world's fog: react-three-fiber copies
   the uniforms it is handed for a `<shaderMaterial>`, so the clock and the

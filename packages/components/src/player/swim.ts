@@ -8,8 +8,9 @@ export const SWIM_AT = 0.5
 /** Stand again when the water is shallower than this much of the body. Under `SWIM_AT`, so a
  *  body on a sloping beach doesn't flicker between the two. */
 export const STAND_AT = 0.45
-/** Water starts to slow a walk at this much of the body (about the knee). */
-const WADE_FROM = 0.15
+/** Water starts to slow a walk, and to take the body's weight, at this much of the body (about
+ *  the knee). */
+export const WADE_FROM = 0.15
 /** How much of the capsule stays out of the water afloat, as a part of the body's height. It
  *  puts the first-person eye just over the surface. */
 const FLOAT_TOP = 0.2

@@ -86,8 +86,8 @@ export interface PlayerMotion {
    *  onto a wall it jumped at, over the head of a ladder): how far its feet still are under the
    *  top, in world units. Null otherwise. */
   ledge?: number | null
-  /** How far the capsule has settled under the height its float spring aims for, in world units.
-   *  It grows as the frame rate drops. The feet stand this much higher than the capsule alone
+  /** How far the capsule has settled under the height its float spring aims for, in world units:
+   *  the same at 60 frames a second and under, less above. The feet stand this much higher than the capsule alone
    *  says, so whoever needs the height of the feet (a save point, the place sent to other
    *  players) adds it. */
   sag?: number

@@ -6778,7 +6778,7 @@
     "props": {
       "position": {
         "type": "vec3",
-        "doc": "Position [x, y, z] in units (1 unit = 1 m, Y-up).",
+        "doc": "Where the avatar starts: the middle of its capsule, in units. It waits there until the\nground under it has loaded. Ground within 4 meters below is ground it starts standing on,\nat rest; from higher up, or over water, it drops in.",
         "optional": true,
         "default": [
           0,

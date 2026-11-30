@@ -59,6 +59,7 @@ import {
   stepSwim,
   submersion,
   swimming,
+  WADE_FROM,
 } from './player/swim'
 import { Underwater } from './player/Underwater'
 import { WaterTrail } from './water/trail'
@@ -272,9 +273,10 @@ function SlopeRay({
 
 /** Lower the body the avatar carries onto the ground. ecctrl holds the capsule `FLOAT_HEIGHT`
  *  above it on a spring, applied as one impulse a frame against a frame's worth of gravity, so
- *  the capsule settles lower by m·g·dt / k. Dropping the body by the rest stands its feet (the
- *  capsule's bottom) on the ground at any frame rate. How far it has settled is published as the
- *  motion's `sag`, in first person too, for whoever needs the height of the feet. */
+ *  the capsule settles lower by m·g·dt / k: less above 60 frames a second, and no more below it,
+ *  where `FloatSpring` makes up the spring's share. Dropping the body by the rest stands its feet
+ *  (the capsule's bottom) on the ground at any frame rate. How far it has settled is published as
+ *  the motion's `sag`, in first person too, for whoever needs the height of the feet. */
 function StandOnGround({
   body,
   lift,
@@ -292,7 +294,7 @@ function StandOnGround({
     const group = lift.current
     if (!rb || !group) return
     const g = Math.abs(gravity[1]) * rb.gravityScale()
-    const sag = (rb.mass() * g * Math.min(dt, 0.5)) / SPRING_K
+    const sag = (rb.mass() * g * Math.min(dt, SPRING_STEP)) / SPRING_K
     // A held body has no spring under it: its capsule is put the whole float height up.
     const drop = held.current ? FLOAT_HEIGHT : Math.max(FLOAT_HEIGHT - sag, 0)
     // Eased, so frame-time jitter doesn't shake the body.
@@ -301,6 +303,82 @@ function StandOnGround({
   })
   return null
 }
+
+/**
+ * Keep the float spring up with the physics. ecctrl pushes the capsule up off the ground once a
+ * rendered frame, by an impulse sized for a sixtieth of a second, while gravity pulls through
+ * every physics step of that frame. A slow frame (a world still loading, a hitch as something
+ * mounts) is several steps long, so the capsule dropped to the ground and bobbed back up, and the
+ * view with it. This gives each step the share of the spring ecctrl's one push leaves out, so the
+ * capsule rides at the same height however long a frame takes. At 60 frames a second and over it
+ * adds nothing. Mounted before `Swim` and `Climb`, which have the last word on a body they carry.
+ */
+function FloatSpring({
+  body,
+  motion,
+  held,
+  grip,
+  radius,
+  halfHeight,
+}: {
+  body: RefObject<CustomEcctrlRigidBody | null>
+  motion: { current: PlayerMotion }
+  held: RefObject<PlayerPin | null>
+  grip: Grip
+  radius: number
+  halfHeight: number
+}) {
+  const { world, rapier } = useRapier()
+  const [s] = useState(() => ({
+    ray: new rapier.Ray({ x: 0, y: 0, z: 0 }, DOWN),
+    step: 0,
+    push: { x: 0, y: 0, z: 0 },
+    found: false,
+  }))
+  useFrame(() => {
+    s.step = 0
+  })
+  useBeforePhysicsStep(() => {
+    const first = s.step++ === 0
+    const rb = body.current?.group
+    const m = motion.current
+    if (!rb || held.current || !rb.isDynamic()) return
+    // The water and a climb carry the body themselves.
+    if (grip.state.phase !== null || m.swim || (m.immersion ?? 0) > WADE_FROM) return
+    // ecctrl's word on the ground is a frame old. Until it has found the ground once (the frame
+    // the avatar is first stood on it, as a world loads), the ray below is taken at its own.
+    const grounded = (rb.userData as { canJump?: boolean } | undefined)?.canJump === true
+    if (grounded) s.found = true
+    else if (s.found) return
+    // How many sixtieths this step is; ecctrl's own push has covered one of the first step's.
+    const share = world.timestep / SPRING_STEP - (first ? 1 : 0)
+    const v = rb.linvel()
+    // A jump is on its way up: the spring has nothing to add to it.
+    if (share <= 1e-3 || v.y > JUMPING) return
+    const at = rb.translation()
+    s.ray.origin = { x: at.x, y: at.y - halfHeight, z: at.z }
+    const hit = world.castRay(
+      s.ray,
+      radius + 2,
+      true,
+      rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+      undefined,
+      undefined,
+      rb,
+      ecctrlStandsOn,
+    )
+    const floating = radius + FLOAT_HEIGHT
+    if (!hit || hit.timeOfImpact >= floating + RAY_FORGIVENESS) return
+    s.push.y = share * (SPRING_K * (floating - hit.timeOfImpact) - v.y * SPRING_C)
+    rb.applyImpulse(s.push, true)
+  })
+  return null
+}
+
+/** What ecctrl's own float ray stops at: anything not marked `excludeEcctrlRay`. */
+const ecctrlStandsOn = (collider: RapierCollider) =>
+  (collider.parent()?.userData as { excludeEcctrlRay?: boolean } | undefined)?.excludeEcctrlRay !==
+  true
 
 /** Hold the avatar to the speed `limitSpeed` allows while something slows it. ecctrl pushes
  *  toward its own pace every frame, so the cap goes on what comes out: the speed over the ground
@@ -914,16 +992,29 @@ function CameraBoom({
 // How long the avatar waits for ground to appear beneath it before it falls anyway (spawning
 // over open water, say), in seconds.
 const GROUND_WAIT = 0.5
+/** Ground this near under where the avatar spawns is ground it was put on: it is stood there,
+ *  not dropped (meters past the height it rides at). Further, it falls. */
+const STANDS_WITHIN = 4
 
 /** Hold the avatar kinematic until a ray straight down hits a collider, so it can't drop
- *  through ground whose collider arrives a commit or two after the avatar's body. */
+ *  through ground whose collider arrives a commit or two after the avatar's body. When that
+ *  ground is near and dry, `onGrounded` is told where the avatar rides over it, so it starts
+ *  there at rest: a spawn point a little over the floor would otherwise fall and settle in view
+ *  as the world loads. */
 function GroundGuard({
   body,
+  rides,
+  top,
   onGrounded,
 }: {
   body: RefObject<CustomEcctrlRigidBody | null>
-  onGrounded: () => void
+  /** The capsule's centre over the ground it rides above, and its top over its centre, in world
+   *  units. */
+  rides: number
+  top: number
+  onGrounded: (stand: Vec3 | null) => void
 }) {
+  const { unit, waters } = useWorld()
   const { world, rapier } = useRapier()
   const waited = useRef(0)
   const done = useRef(false)
@@ -935,15 +1026,33 @@ function GroundGuard({
     const at = rb.translation()
     const ray = new rapier.Ray(at, { x: 0, y: -1, z: 0 })
     const hit = world.castRay(ray, 1000, true, undefined, undefined, undefined, rb)
-    if (hit || waited.current > GROUND_WAIT) {
-      done.current = true
-      onGrounded()
-    }
+    if (!hit && waited.current <= GROUND_WAIT) return
+    done.current = true
+    // What it would land on, people and what ecctrl won't stand on aside.
+    const solid = world.castRay(
+      ray,
+      rides + STANDS_WITHIN * unit,
+      true,
+      rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+      undefined,
+      undefined,
+      rb,
+      (collider) => notFigure(collider) && ecctrlStandsOn(collider),
+    )
+    const drop = solid ? solid.timeOfImpact - rides : 0
+    const y = at.y - drop
+    // Over water it would wade or swim in, it goes in as it always did.
+    const water = waterAt(waters, at.x, y + top, at.z)
+    const wet = water !== null && water.level > y - rides
+    onGrounded(drop > 0.01 * unit && !wet ? [at.x, y, at.z] : null)
   })
   return null
 }
 
 export interface PlayerProps {
+  /** Where the avatar starts: the middle of its capsule, in units. It waits there until the
+   *  ground under it has loaded. Ground within 4 meters below is ground it starts standing on,
+   *  at rest; from higher up, or over water, it drops in. */
   position?: Vec3
   /** Sets how the avatar's splashes scatter. */
   seed?: number
@@ -1066,15 +1175,24 @@ const CAMERA: Record<
 }
 const VIEWS: PlayerView[] = ['first', 'third', 'overhead']
 
-// ecctrl's float spring, passed explicitly because `StandOnGround` depends on both.
+// ecctrl's float spring, passed explicitly because `StandOnGround` and `FloatSpring` depend on
+// it: the height it holds the capsule's bottom at, its stiffness and its damping.
 const FLOAT_HEIGHT = 0.3
 const SPRING_K = 1.2
+const SPRING_C = 0.08
+/** The length of frame ecctrl's one push a frame is sized for, in seconds. */
+const SPRING_STEP = 1 / 60
+/** How far past its float height ecctrl's ray still counts the ground as underfoot (its
+ *  default). */
+const RAY_FORGIVENESS = 0.1
+/** Rising faster than this (meters a second), the avatar has jumped. */
+const JUMPING = 2
 
 /** How far below `FLOAT_HEIGHT` the capsule rides at 60 fps: the spring's sag under the capsule's
  *  own weight (rapier gives a collider a density of 1), as `StandOnGround` works it out. */
 function restingSag(radius: number, halfHeight: number, gravity: number) {
   const mass = Math.PI * radius * radius * (2 * halfHeight + (4 / 3) * radius)
-  return (mass * gravity) / 60 / SPRING_K
+  return (mass * gravity * SPRING_STEP) / SPRING_K
 }
 
 /** Move the avatar's body, and its camera with it so the view doesn't sweep across the world.
@@ -1146,6 +1264,8 @@ export function Player({
   const eyes = useRef<Object3D>(null)
   const body = useRef<CustomEcctrlRigidBody>(null)
   const [grounded, setGrounded] = useState(false)
+  // Where the avatar rides over the ground found under its spawn point, to start it there.
+  const stand = useRef<Vec3 | null>(null)
   const motion = useRef<PlayerMotion>({
     speed: 0,
     distance: 0,
@@ -1312,6 +1432,14 @@ export function Player({
     exit.current = null
   }, [pinned, playerControl])
 
+  // The same for a body turning dynamic over the ground it waited for: stood on it here, after
+  // the turn, unless something has moved it since.
+  useEffect(() => {
+    const to = stand.current
+    stand.current = null
+    if (grounded && to && !pin.current) moveAvatar(body.current, scene, camera, to, {})
+  }, [grounded, scene, camera])
+
   return (
     <Ecctrl
       key={mount.setup}
@@ -1335,6 +1463,7 @@ export function Player({
       capsuleHalfHeight={halfHeight}
       floatHeight={FLOAT_HEIGHT}
       springK={SPRING_K}
+      dampingC={SPRING_C}
       maxVelLimit={speed}
       sprintMult={speed > 0 ? sprintSpeed / speed : 1}
       camTargetPos={camTarget}
@@ -1378,8 +1507,26 @@ export function Player({
       )}
       <MotionProbe body={body} motion={motion} faceCamera={firstPerson} held={pin} grip={grip} />
       <StandOnGround body={body} lift={lift} motion={motion} held={pin} />
-      {!grounded && <GroundGuard body={body} onGrounded={() => setGrounded(true)} />}
+      {!grounded && (
+        <GroundGuard
+          body={body}
+          rides={halfHeight + capsuleRadius + centre}
+          top={halfHeight + capsuleRadius}
+          onGrounded={(to) => {
+            stand.current = to
+            setGrounded(true)
+          }}
+        />
+      )}
       <PinDriver body={body} held={pin} centre={halfHeight + capsuleRadius + FLOAT_HEIGHT} />
+      <FloatSpring
+        body={body}
+        motion={motion}
+        held={pin}
+        grip={grip}
+        radius={capsuleRadius}
+        halfHeight={halfHeight}
+      />
       {swim && <Swim body={body} motion={motion} held={pin} shape={swimShape} grip={grip} />}
       {climb && <Climb body={body} motion={motion} held={pin} shape={climbShape} grip={grip} />}
       <Wake body={body} held={pin} shape={swimShape} seed={seed} />
