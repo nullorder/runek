@@ -5,7 +5,7 @@
   "description": "A built swimming pool flush with the deck: coping rim, walkable plastered basin with corner steps, and a translucent water surface. A Player or a Person swims in it and climbs out at the rim; its water is drawn from below too.",
   "dependencies": [
     "@react-three/rapier@^2.2.0",
-    "@runek/core@^0.18.0",
+    "@runek/core@^0.19.0",
     "three@^0.184.0"
   ],
   "registryDependencies": [],

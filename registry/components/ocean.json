@@ -5,7 +5,7 @@
   "description": "Camera-following animated-shader ocean that reaches the world fog horizon (no textures); sits at the world ground. A Player or a Person wades in, swims and dives in it, riding the swell that is drawn, and from under it the surface shows the sky's light through a window overhead.",
   "dependencies": [
     "@react-three/fiber@^9.6.1",
-    "@runek/core@^0.18.0",
+    "@runek/core@^0.19.0",
     "three@^0.184.0"
   ],
   "registryDependencies": [],

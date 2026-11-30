@@ -5,7 +5,7 @@
   "description": "A climbable ladder (steel, timber or rope): the Player takes hold by pushing at it, climbs, and steps over its head onto the landing behind; one reaching into water is climbed out of it. Instanced rungs, one slab collider.",
   "dependencies": [
     "@react-three/rapier@^2.2.0",
-    "@runek/core@^0.18.0",
+    "@runek/core@^0.19.0",
     "three@^0.184.0"
   ],
   "registryDependencies": [],
