@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/nullorder/runek/compare/v0.19.1...HEAD)
 
+### Fixed
+
+- A release tag now publishes its registry snapshot. The docs deploy that a
+  `v*` tag triggers was a silent no-op: GitHub Pages keys a deployment by
+  the commit, and a release tag points at a commit `main` had already
+  deployed, so the tag's build (with the new `/r/<version>/`) never went
+  live. 0.19.1 was never served, so projects on `@runek/core` 0.19.1 got
+  the 0.19.0 component source. The deploy now gives every run its own
+  Pages build version, and a tag deploy fails unless `/r/<version>/` is
+  actually being served afterwards.
+
 ## [0.19.1](https://github.com/nullorder/runek/compare/v0.19.0...v0.19.1) - 2026-11-30
 
 ### Fixed
