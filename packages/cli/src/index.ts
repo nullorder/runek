@@ -56,6 +56,7 @@ type Options = {
   json?: boolean
   out?: string
   open?: boolean
+  cwd?: string
 }
 
 const SKILL_PATH = '.claude/skills/runek/SKILL.md'
@@ -73,6 +74,7 @@ ${bold('Usage')}
   runek check-world <file> [opts]   Find buried and floating nodes in a world file
   runek preview <file> [--open]     Print a workshop link that opens the world in the browser
   runek skill [--out <path>]        Install the Runek agent skill for coding agents
+  runek mcp [options]               Run the read-only MCP server for agent clients (stdio)
   runek version                     Print the CLI version
 
 ${bold('Options')}
@@ -88,6 +90,7 @@ ${bold('Options')}
   --json                  (list, info, validate, check-world) machine-readable output
   --out <path>            (skill) where to write the skill (default: ${SKILL_PATH})
   --open                  (preview) open the link in your browser
+  --cwd <path>            (mcp) project root (default: the directory it starts in)
   -v, --version           Print the CLI version
   -h, --help              Show this help
 
@@ -117,6 +120,7 @@ async function main(): Promise<void> {
       json: { type: 'boolean' },
       out: { type: 'string' },
       open: { type: 'boolean' },
+      cwd: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
     },
@@ -158,6 +162,15 @@ async function main(): Promise<void> {
       return preview(names[0], opts)
     case 'skill':
       return skill(opts)
+    case 'mcp': {
+      const { runMcp } = await import('./mcp/server.ts')
+      return runMcp({
+        cwd: resolve(opts.cwd ?? process.cwd()),
+        registry: opts.registry,
+        core: opts.core,
+        dir: opts.dir,
+      })
+    }
     default:
       throw new Error(`unknown command "${command}" — run "runek --help"`)
   }
@@ -178,7 +191,11 @@ function init(opts: Options): void {
   console.log(`${green('✓')} wrote ${CONFIG_HINT}`)
   console.log(`${green('✓')} created ${cyan(config.dir)}`)
   console.log(`\n${bold('Next:')} runek add player terrain bookshelf`)
-  console.log(dim('Using a coding agent? "runek skill" installs the Runek skill for it.'))
+  console.log(
+    dim(
+      'Using a coding agent? "runek skill" installs the Runek skill for it; "runek mcp" serves its tools over MCP.',
+    ),
+  )
 }
 
 async function add(names: string[], opts: Options): Promise<void> {

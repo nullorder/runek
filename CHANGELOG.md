@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/nullorder/runek/compare/v0.19.1...HEAD)
 
+### Added
+
+- `runek mcp`: a read-only MCP server for agent clients (Claude Code, Cursor,
+  VS Code, Codex, Claude Desktop), over stdio. Its tools search the
+  components, return one component's props, validate a world, find nodes
+  buried in or floating above the ground (returning the fixed world rather
+  than writing it), link a workshop preview, read the docs, and report the
+  project's setup. It answers from the registry snapshot that matches the
+  project's `@runek/core`, like `add`, and speaks MCP `2026-07-28` as well as
+  the earlier handshake-based revisions. It writes nothing and needs no
+  dependencies. Add it with
+  `claude mcp add runek --scope project -- npx -y @runek/cli mcp`; see the
+  new MCP server docs page.
+
+### Changed
+
+- `runek validate` and `runek check-world` work in a project that hasn't
+  installed `@runek/core` yet: they fall back to a copy of core's world
+  checks bundled with the CLI, instead of stopping with "needs
+  @runek/core installed". With core installed they still use the project's
+  own.
+
 ### Fixed
 
 - A release tag now publishes its registry snapshot. The docs deploy that a

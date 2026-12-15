@@ -11,6 +11,8 @@ Docs index: https://runek.nullorder.org/llms.txt (every page is also Markdown: a
 
 ## Workflow
 
+If the `runek` MCP tools are available (`search_components`, `get_component`, `validate_world`, `check_world`, `preview_world`), use them for steps 1, 4 and 5 instead of the CLI: same answers, structured. They only read; installing is still `npx @runek/cli add`. To add them: `claude mcp add runek --scope project -- npx -y @runek/cli mcp` (other clients: https://runek.nullorder.org/docs/mcp.md).
+
 1. **Discover.** `npx @runek/cli list --json` for the catalog, `npx @runek/cli info <name>` for one component's props, types, defaults and an example. Never guess prop names: use only what `info` or https://runek.nullorder.org/r/props.json lists.
 2. **Install.** `npx @runek/cli init` once, then `npx @runek/cli add <name...>`. It pulls dependent components as source and installs npm packages (`--no-install` prints the command instead). The CLI reads the registry for the project's installed `@runek/core`, so `list` and `info` show what that version has. If a component is only in a newer release, `add` says so: ask the user before passing `--core latest`, since it also upgrades `@runek/core`.
 3. **Compose.** Write the world as JSON (below), or as JSX inside `<World>` from `@runek/core`. Render JSON with `<WorldRenderer data={parseWorld(text)} registry={{ Bench, Sky, ... }} />`, where the registry keys are the node `type`s.

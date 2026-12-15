@@ -7,6 +7,8 @@ order: 13
 
 Runek is built to be driven by coding agents as much as by people. A world is JSON, every prop is described by a published schema, and the CLI checks your work and prints errors you can act on. This page is the short version of everything else in these docs.
 
+Using an agent client that speaks MCP? Add the [Runek MCP server](/docs/mcp) (`claude mcp add runek --scope project -- npx -y @runek/cli mcp`) and steps 1, 4 and 5 below become tool calls: `search_components`, `get_component`, `validate_world`, `check_world`, `preview_world`.
+
 ## 1. Discover
 
 - **[llms.txt](/llms.txt)** indexes every guide and component with a one-line description. **[llms-full.txt](/llms-full.txt)** is every page in one file.
@@ -126,3 +128,7 @@ npx @runek/cli skill --out path/to/SKILL.md   # anywhere else your agent reads s
 ```
 
 The source is served at [`/r/agents/SKILL.md`](/r/agents/SKILL.md).
+
+## The MCP server
+
+`npx @runek/cli mcp` serves the discover and check steps as read-only tools over MCP, for clients that start MCP servers. See [MCP server](/docs/mcp) for each client's config.

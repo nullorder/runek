@@ -4,8 +4,8 @@
 // code the app renders.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { basename, join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { basename, dirname, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 type Vec3 = [number, number, number]
 
@@ -48,20 +48,64 @@ export type CoreData = {
   GROUND_TOLERANCE: number
 }
 
-/** Load `@runek/core/data` as installed in the project at any of `bases`. */
-export async function loadCoreData(bases: string[], command = 'check-world'): Promise<CoreData> {
+export type LoadedCore = {
+  core: CoreData
+  /** `project`: the app's own `@runek/core`; `bundled`: the copy shipped inside this CLI. */
+  source: 'project' | 'bundled'
+  version?: string
+}
+
+/** The version in the nearest `package.json` named `@runek/core` above a resolved file. */
+function packageVersion(file: string): string | undefined {
+  for (let dir = dirname(file); dirname(dir) !== dir; dir = dirname(dir)) {
+    const manifest = join(dir, 'package.json')
+    if (!existsSync(manifest)) continue
+    const pkg = JSON.parse(readFileSync(manifest, 'utf8'))
+    if (pkg.name === '@runek/core') return pkg.version
+  }
+  return undefined
+}
+
+function resolveCoreData(base: string): string | undefined {
+  try {
+    return createRequire(join(base, 'noop.js')).resolve('@runek/core/data')
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * `@runek/core/data` as installed in the project at any of `bases`, so checks run the core the
+ * app renders with. Without one, the copy bundled into the CLI's `dist/core-data.js` at build
+ * (in the monorepo, the workspace core).
+ */
+export async function findCoreData(bases: string[], command = 'check-world'): Promise<LoadedCore> {
   for (const base of bases) {
-    let resolved: string
-    try {
-      resolved = createRequire(join(base, 'noop.js')).resolve('@runek/core/data')
-    } catch {
-      continue
-    }
-    return (await import(pathToFileURL(resolved).href)) as CoreData
+    const resolved = resolveCoreData(base)
+    if (!resolved) continue
+    const core = (await import(pathToFileURL(resolved).href)) as CoreData
+    return { core, source: 'project', version: packageVersion(resolved) }
+  }
+  const bundled = new URL('./core-data.js', import.meta.url)
+  if (existsSync(bundled)) {
+    const core = (await import(bundled.href)) as CoreData
+    const version = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    ).version
+    return { core, source: 'bundled', version }
+  }
+  const workspace = resolveCoreData(dirname(fileURLToPath(import.meta.url)))
+  if (workspace) {
+    const core = (await import(pathToFileURL(workspace).href)) as CoreData
+    return { core, source: 'bundled', version: packageVersion(workspace) }
   }
   throw new Error(
     `${command} needs @runek/core 0.14 or newer installed in this project (run "runek add" first, or install @runek/core)`,
   )
+}
+
+export async function loadCoreData(bases: string[], command = 'check-world'): Promise<CoreData> {
+  return (await findCoreData(bases, command)).core
 }
 
 const isSurface = (value: unknown): value is SurfaceDef =>
