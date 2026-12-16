@@ -63,6 +63,7 @@ export function WorldRenderer({
         avatar={data.avatar}
         controls={data.controls}
         touch={data.touch}
+        lod={data.lod}
         {...worldProps}
       >
         <GroundContext.Provider value={ground}>

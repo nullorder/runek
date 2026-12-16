@@ -10,6 +10,7 @@ import {
   Vector3,
 } from 'three'
 import { isSharedMaterial } from './material'
+import { OUTSIDE, ZONE_KEY } from './zone-visibility'
 
 /** Marks a subtree the static batcher leaves alone (see `<Dynamic>`). */
 export const DYNAMIC_KEY = 'runekDynamic'
@@ -68,13 +69,14 @@ export function cellOf(mesh: Mesh, size: number): string {
   return `${Math.floor(center.x / size)},${Math.floor(center.y / size + 0.5)},${Math.floor(center.z / size)}`
 }
 
-/** What a mesh is batched with: same material, shadow flags, attribute layout and cell. */
-export function batchKey(mesh: Mesh, cellSize: number): string {
+/** What a mesh is batched with: same material, shadow flags, attribute layout, zone and cell. */
+export function batchKey(mesh: Mesh, cellSize: number, zone: string = OUTSIDE): string {
   return [
     (mesh.material as Material).uuid,
     mesh.castShadow ? 1 : 0,
     mesh.receiveShadow ? 1 : 0,
     attributeSignature(mesh.geometry),
+    zone,
     cellOf(mesh, cellSize),
   ].join('|')
 }
@@ -160,11 +162,14 @@ interface Track {
   moves: number
   /** Layers mask before the batcher hid it. */
   layers: number | null
+  /** The zone it was last seen in. */
+  zone: string
 }
 
 interface Batch {
   members: Mesh[]
   mesh: Mesh | null
+  zone: string
 }
 
 const positionVersion = (g: BufferGeometry) =>
@@ -182,6 +187,10 @@ export class StaticBatcher {
   readonly root: Group
   private readonly tracks = new Map<Mesh, Track>()
   private readonly batches = new Map<string, Batch>()
+  /** Zones out of sight: their batches are hidden and left as they are. */
+  private readonly hidden = new Set<string>()
+  /** Zones whose meshes all held still through the last scan: once hidden, they aren't walked. */
+  private readonly settled = new Set<string>()
 
   constructor(
     root: Group,
@@ -214,39 +223,70 @@ export class StaticBatcher {
   scan(scene: Object3D) {
     const seen = new Set<Mesh>()
     const ready: Mesh[] = []
-    const walk = (o: Object3D) => {
-      if (o === this.root || !o.visible || o.userData[DYNAMIC_KEY]) return
+    // A hidden zone's subtree is walked until its meshes settle into batches (so a zone that loads
+    // out of sight is batched when it first shows), then left alone until it shows again.
+    const walked = new Set<string>([OUTSIDE])
+    const unsettled = new Set<string>()
+    const walk = (o: Object3D, zone: string) => {
+      if (o === this.root || o.userData[DYNAMIC_KEY]) return
+      const own = o.userData[ZONE_KEY] as string | undefined
+      const frozen = own !== undefined && this.hidden.has(own)
+      if (!o.visible && !(frozen && !this.settled.has(own))) return
+      if (own !== undefined) {
+        zone = own
+        walked.add(own)
+      }
       if (isBatchable(o)) {
         seen.add(o)
-        if (this.track(o)) ready.push(o)
+        if (this.track(o, zone)) ready.push(o)
+        else unsettled.add(zone)
       }
-      for (const child of o.children) walk(child)
+      for (const child of o.children) walk(child, zone)
     }
-    walk(scene)
+    walk(scene, OUTSIDE)
 
     for (const [mesh, track] of this.tracks) {
-      if (seen.has(mesh)) continue
+      if (seen.has(mesh) || (this.hidden.has(track.zone) && !walked.has(track.zone))) continue
       this.reveal(mesh, track)
       this.tracks.delete(mesh)
     }
 
     const groups = new Map<string, Mesh[]>()
     for (const mesh of ready) {
-      const key = batchKey(mesh, this.cellSize)
+      const key = batchKey(mesh, this.cellSize, this.tracks.get(mesh)?.zone)
       const list = groups.get(key)
       if (list) list.push(mesh)
       else groups.set(key, [mesh])
     }
 
     for (const [key, batch] of this.batches) {
+      if (this.hidden.has(batch.zone) && !walked.has(batch.zone)) continue
       const next = groups.get(key)
       if (next && sameMembers(batch.members, next)) {
         groups.delete(key)
         continue
       }
+      unsettled.add(batch.zone)
       this.drop(key, batch)
     }
-    for (const [key, members] of groups) this.build(key, members)
+    for (const [key, members] of groups) {
+      const zone = this.tracks.get(members[0])?.zone
+      unsettled.add(zone ?? OUTSIDE)
+      this.build(key, members, zone)
+    }
+    for (const zone of walked) {
+      if (unsettled.has(zone)) this.settled.delete(zone)
+      else this.settled.add(zone)
+    }
+  }
+
+  /** Show or hide a zone's batches, as the zone itself is shown or hidden. */
+  setZoneVisible(zone: string, visible: boolean) {
+    if (visible) this.hidden.delete(zone)
+    else this.hidden.add(zone)
+    for (const batch of this.batches.values()) {
+      if (batch.mesh && batch.zone === zone) batch.mesh.visible = visible
+    }
   }
 
   /** Put every mesh back and remove the batches. */
@@ -257,8 +297,14 @@ export class StaticBatcher {
   }
 
   /** Update a mesh's record; true when it has held still long enough to batch. */
-  private track(mesh: Mesh): boolean {
+  private track(mesh: Mesh, zone: string): boolean {
     let t = this.tracks.get(mesh)
+    if (t && t.zone !== zone) {
+      // Moved into another zone's subtree: start over there.
+      this.reveal(mesh, t)
+      this.tracks.delete(mesh)
+      t = undefined
+    }
     if (!t) {
       t = {
         matrix: mesh.matrixWorld.clone(),
@@ -268,6 +314,7 @@ export class StaticBatcher {
         stable: 0,
         moves: 0,
         layers: null,
+        zone,
       }
       this.tracks.set(mesh, t)
       return false
@@ -291,8 +338,8 @@ export class StaticBatcher {
     return t.stable >= SETTLE_SCANS && t.moves < DEMOTE_AFTER
   }
 
-  private build(key: string, members: Mesh[]) {
-    const batch: Batch = { members, mesh: null }
+  private build(key: string, members: Mesh[], zone: string = OUTSIDE) {
+    const batch: Batch = { members, mesh: null, zone }
     this.batches.set(key, batch)
     if (members.length < 2) return
     const first = members[0]
@@ -302,6 +349,7 @@ export class StaticBatcher {
     mesh.receiveShadow = first.receiveShadow
     mesh.matrixAutoUpdate = false
     mesh.userData.runekBatch = true
+    mesh.visible = !this.hidden.has(zone)
     batch.mesh = mesh
     this.root.add(mesh)
     for (const m of members) {

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import type { WorldFonts } from './font.ts'
 import type { WorldControls } from './keyboard.ts'
+import { isLodSetting, LOD_SETTING_HINT, type LodSetting } from './lod-setting.ts'
 import type { WorldLuminance } from './luminance.ts'
 import type { WorldPalette } from './palette.ts'
 import { sub } from './rng.ts'
@@ -98,6 +99,10 @@ export interface WorldData {
   /** Mount only the nodes near the viewer: `true`, or `{ radius, cell }` in units (default 80
    *  and 20). For dense worlds; a node's footprint is its composite `bounds` or `size`. */
   stream?: StreamSetting
+  /** How finely things with detail tiers draw by distance: a scale on their declared distances
+   *  (0 draws everything at full detail), or `{ scale, budget }` with `budget` the most drawn at
+   *  full detail at once. Default 1, no budget. */
+  lod?: LodSetting
   nodes: WorldNode[]
 }
 
@@ -176,7 +181,7 @@ function normalizeNode(node: WorldNode): WorldNode {
 /**
  * Serialize a world to pretty JSON text with a canonical, stable key order
  * (`$schema, version, meta, unit, gravity, ground, time, timezone, avatar, controls,
- * touch, palette, fonts, luminance, fog, stream, nodes`; each node `type, id, anchor, props, children`). Stable
+ * touch, palette, fonts, luminance, fog, stream, lod, nodes`; each node `type, id, anchor, props, children`). Stable
  * output means an unchanged node never churns the diff, so PR reviews show only
  * the real change.
  */
@@ -200,6 +205,7 @@ export function serializeWorld(data: WorldData): string {
   if (data.luminance !== undefined) out.luminance = data.luminance
   if (data.fog !== undefined) out.fog = data.fog
   if (data.stream !== undefined) out.stream = data.stream
+  if (data.lod !== undefined) out.lod = data.lod
   out.nodes = data.nodes.map(normalizeNode)
   return `${JSON.stringify(out, null, 2)}\n`
 }
@@ -264,6 +270,9 @@ export function parseWorld(json: string): WorldData {
   }
   if (data.stream !== undefined && !isStreamSetting(data.stream)) {
     throw new Error(`World "stream": ${STREAM_SETTING_HINT}`)
+  }
+  if (data.lod !== undefined && !isLodSetting(data.lod)) {
+    throw new Error(`World "lod": ${LOD_SETTING_HINT}`)
   }
   if (data.luminance !== undefined) {
     const luminance = data.luminance as unknown

@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
 import type { Light } from 'three'
+import { WorldContext } from './context'
 import { type LightEmitter, LightPool, LightPoolContext } from './light'
 
 /** Point lights when the renderer shades them in tiles: every emitter gets one. */
@@ -34,6 +35,9 @@ export function LightBudget({
         : new LightPool(emitters, { point: point ?? 6, spot }),
     [emitters, point, spot, tiled],
   )
+
+  const zones = useContext(WorldContext).zones ?? null
+  pool.zones = zones
 
   useEffect(() => {
     scene.add(pool.root)

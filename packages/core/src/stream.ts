@@ -34,16 +34,30 @@ export const DEFAULT_STREAM: StreamOptions = {
   instance: true,
 }
 
-/** The options a world's `stream` setting asks for, or null when it doesn't stream. */
-export function streamOptions(setting: StreamSetting | undefined, unit = 1): StreamOptions | null {
+let warnedLod = false
+
+/**
+ * The options a world's `stream` setting asks for, or null when it doesn't stream. Detail comes
+ * from the world's own `lod` setting (`lod`); the older `stream.lod` and `stream.budget` still
+ * win where given, with a warning.
+ */
+export function streamOptions(
+  setting: StreamSetting | undefined,
+  unit = 1,
+  lod?: { scale: number; budget: number },
+): StreamOptions | null {
   if (!setting) return null
   const given = setting === true ? {} : setting
+  if ((given.lod !== undefined || given.budget !== undefined) && !warnedLod) {
+    warnedLod = true
+    console.warn('Runek: "stream.lod" and "stream.budget" moved to the world\'s own "lod" setting.')
+  }
   return {
     radius: (given.radius ?? DEFAULT_STREAM.radius) * unit,
     cell: (given.cell ?? DEFAULT_STREAM.cell) * unit,
     build: given.build ?? DEFAULT_STREAM.build,
-    lod: (given.lod ?? DEFAULT_STREAM.lod) * unit,
-    budget: given.budget ?? DEFAULT_STREAM.budget,
+    lod: (given.lod ?? lod?.scale ?? DEFAULT_STREAM.lod) * unit,
+    budget: given.budget ?? lod?.budget ?? DEFAULT_STREAM.budget,
     instance: given.instance ?? DEFAULT_STREAM.instance,
   }
 }
@@ -111,7 +125,7 @@ export function createStreamIndex(
   nodes.forEach((node, i) => {
     const entry = registry[node.type] as { stream?: boolean } | undefined
     const position = (node.anchor && ground?.position(`${i}`)) || asVec3(node.props?.position)
-    if (node.type === 'Group' || !position || entry?.stream === false) {
+    if (node.type === 'Group' || node.type === 'Zone' || !position || entry?.stream === false) {
       always.push(i)
       return
     }

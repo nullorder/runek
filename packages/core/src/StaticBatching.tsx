@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { Group } from 'three'
 import { BATCHED_LAYER, DYNAMIC_KEY, StaticBatcher } from './batching'
+import { useWorld } from './useWorld'
 
 /** How often the batcher looks for meshes that appeared, settled, moved or left, in seconds. */
 const SCAN_EVERY = 0.25
@@ -22,6 +23,14 @@ export function StaticBatching({ cell }: { cell: number }) {
   const raycaster = useThree((s) => s.raycaster)
   const batcher = useMemo(() => new StaticBatcher(new Group(), cell), [cell])
   const since = useRef(SCAN_EVERY)
+  const zones = useWorld().zones
+
+  // A zone out of sight hides its batches at once, not at the next scan.
+  useEffect(() => {
+    if (!zones) return
+    for (const id of zones.hidden()) batcher.setZoneVisible(id, false)
+    return zones.subscribe((id, visible) => batcher.setZoneVisible(id, visible))
+  }, [zones, batcher])
 
   // Batched parts keep their pointer events: the hover and click raycast still tests their layer.
   useEffect(() => {

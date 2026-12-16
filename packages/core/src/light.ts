@@ -12,6 +12,9 @@ import {
   SpotLight,
   Vector3,
 } from 'three'
+import { useZoneId } from './zone-context'
+import type { ZoneSystem } from './zone-system'
+import { OUTSIDE } from './zone-visibility'
 
 export type LightKind = 'point' | 'spot'
 
@@ -50,6 +53,8 @@ export interface LightEmitter {
   penumbra: number
   /** False takes it out of the running (a lamp that's off). */
   enabled: boolean
+  /** The zone it shines in (`useLight` reads it from the nearest `Zone`); unset is `outside`. */
+  zone?: string
 }
 
 /** Where emitters register: provided by `<World>` (and anything else that runs a `LightPool`). */
@@ -65,6 +70,8 @@ const HOLD = 1
  *  outside it (it may still light what you see). */
 const EDGE_OF_VIEW = 0.5
 const OFF_VIEW = 0.15
+/** A lamp in a zone seen through a portal, against one in the zone the viewer stands in. */
+const THROUGH_PORTAL = 0.35
 /** Reach assumed for an unlimited light, in world units, when scoring. */
 const OPEN_REACH = 20
 
@@ -83,6 +90,7 @@ let warned = false
  */
 export function useLight(look: LightLook, enabled = true): LightEmitter {
   const pool = useContext(LightPoolContext)
+  const zone = useZoneId()
   const ref = useRef<Object3D | null>(null)
   const target = useRef<Object3D | null>(null)
   const emitter = useMemo<LightEmitter>(
@@ -107,6 +115,7 @@ export function useLight(look: LightLook, enabled = true): LightEmitter {
   emitter.angle = look.angle ?? Math.PI / 3
   emitter.penumbra = look.penumbra ?? 0
   emitter.enabled = enabled
+  emitter.zone = zone === OUTSIDE ? undefined : zone
   // Only reset brightness when the look's own value changes, so a flicker isn't stomped by a
   // re-render.
   const base = look.intensity ?? 1
@@ -167,6 +176,9 @@ export class LightPool {
   private readonly direct = new Map<LightEmitter, PointLight>()
   private readonly spare: PointLight[] = []
   private readonly maxDirect: number
+  /** The world's zones: a lamp in a zone out of sight gets no light, one seen through a portal
+   *  ranks below the viewer's own. */
+  zones: ZoneSystem | null = null
 
   constructor(
     readonly emitters: Set<LightEmitter>,
@@ -213,6 +225,8 @@ export class LightPool {
 
   /** How much an emitter matters to the view: brightness over reach, from the eye, less off view. */
   private score(e: LightEmitter, eye: Vector3) {
+    const zones = this.zones
+    if (zones?.active && !zones.sees(e.zone)) return 0
     e.ref.current?.getWorldPosition(at)
     const reach = e.distance > 0 ? e.distance : OPEN_REACH
     // Roughly how bright the light is over what it reaches, as seen from the eye: a dim light
@@ -222,14 +236,21 @@ export class LightPool {
     if (!frustum.containsPoint(at)) {
       score *= frustum.intersectsSphere(sphere) ? EDGE_OF_VIEW : OFF_VIEW
     }
+    if (zones?.active && !zones.holdsViewer(e.zone)) score *= THROUGH_PORTAL
     return score
   }
 
   /** `direct` point lighting: a light for every lit point emitter, no hand-offs. Past the
    *  budget, the ones that matter most to the view. */
   private lightEach(eye: Vector3) {
+    const zones = this.zones
     let lit = [...this.emitters].filter(
-      (e) => e.kind === 'point' && e.enabled && e.intensity > 0 && e.ref.current,
+      (e) =>
+        e.kind === 'point' &&
+        e.enabled &&
+        e.intensity > 0 &&
+        e.ref.current &&
+        !(zones?.active && !zones.sees(e.zone)),
     )
     if (lit.length > this.maxDirect) {
       const scores = new Map(lit.map((e) => [e, this.score(e, eye)]))
@@ -273,6 +294,8 @@ export class LightPool {
     for (const e of this.emitters) {
       if (e.kind !== kind || !e.enabled || e.intensity <= 0 || !e.ref.current) continue
       let score = this.score(e, eye)
+      // Out of sight behind a zone's walls: not a candidate at all.
+      if (score <= 0) continue
       if (held.has(e)) score *= KEEP
       ranked.push([e, score])
     }

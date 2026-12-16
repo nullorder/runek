@@ -22,6 +22,7 @@ import {
   seedCompositeNodes,
   type WorldNode,
 } from './world-data'
+import { Zone, type ZoneProps, ZoneScopeProvider } from './Zone'
 
 export interface WorldNodesProps {
   nodes: WorldNode[]
@@ -85,12 +86,16 @@ const sameTiers = (a: ReadonlyMap<number, LodTier>, b: ReadonlyMap<number, LodTi
 
 function StreamedNodes({ stream, buildWorker, ...props }: WorldNodesProps) {
   const { nodes, registry, ground } = props
-  const { unit, player } = useWorld()
+  const { unit, player, lod } = useWorld()
   const camera = useThree((s) => s.camera)
+  const lodScale = lod?.options.scale
+  const lodBudget = lod?.options.budget
   const index = useMemo(() => {
-    const options = streamOptions(stream, unit)
+    const world =
+      lodScale === undefined ? undefined : { scale: lodScale, budget: lodBudget ?? Infinity }
+    const options = streamOptions(stream, unit, world)
     return options && createStreamIndex(nodes, registry, options, unit, ground)
-  }, [nodes, registry, ground, stream, unit])
+  }, [nodes, registry, ground, stream, unit, lodScale, lodBudget])
   const types = useMemo(() => nodes.map((node) => node.type), [nodes])
   const look = (at: { x: number; z: number }, current?: Streamed): Streamed => {
     if (!index) return { index, nodes: new Set(), tiers: new Map() }
@@ -221,6 +226,14 @@ function nodeList(
           )
         }
 
+        if (node.type === 'Zone') {
+          return (
+            <Zone key={key} {...(props as unknown as ZoneProps)}>
+              {children}
+            </Zone>
+          )
+        }
+
         const entry = registry[node.type]
         if (!entry) {
           console.warn(`[runek] Unknown component "${node.type}" — skipped.`)
@@ -231,13 +244,16 @@ function nodeList(
           const arrangement = seedCompositeNodes(entry.nodes, props.seed as number | undefined)
           return (
             <group key={key} position={asVec3(props.position)} rotation={asVec3(props.rotation)}>
-              <WorldNodes
-                nodes={arrangement}
-                registry={registry}
-                ground={ground}
-                path={path}
-                prefix="a"
-              />
+              {/* Zones in the arrangement get ids of this instance's own. */}
+              <ZoneScopeProvider prefix={node.id ?? path}>
+                <WorldNodes
+                  nodes={arrangement}
+                  registry={registry}
+                  ground={ground}
+                  path={path}
+                  prefix="a"
+                />
+              </ZoneScopeProvider>
               {children}
             </group>
           )

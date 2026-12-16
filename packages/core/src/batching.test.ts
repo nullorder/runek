@@ -153,3 +153,74 @@ describe('StaticBatcher', () => {
     expect(parts.every((p) => p.layers.isEnabled(0))).toBe(true)
   })
 })
+
+describe('StaticBatcher zones', () => {
+  function rooms() {
+    const scene = new Scene()
+    const west = new Group()
+    west.userData.runekZone = 'west'
+    const east = new Group()
+    east.userData.runekZone = 'east'
+    west.add(box(0), box(1))
+    east.add(box(2), box(3))
+    scene.add(west, east)
+    return { scene, west, east }
+  }
+
+  it('never merges across zones', () => {
+    const { scene } = rooms()
+    const batcher = new StaticBatcher(new Group())
+    scene.add(batcher.root)
+    settle(batcher, scene)
+    expect(batcher.stats).toEqual({ batches: 2, members: 4 })
+  })
+
+  it('hides a hidden zone with its batches and keeps them for when it shows', () => {
+    const { scene, east } = rooms()
+    const batcher = new StaticBatcher(new Group())
+    scene.add(batcher.root)
+    settle(batcher, scene)
+    const before = batcher.root.children.filter((m) => m.name.includes('batch'))
+    east.visible = false
+    batcher.setZoneVisible('east', false)
+    settle(batcher, scene)
+    expect(batcher.stats).toEqual({ batches: 2, members: 4 })
+    const shown = batcher.root.children.filter((m) => m.visible)
+    expect(shown).toHaveLength(1)
+    east.visible = true
+    batcher.setZoneVisible('east', true)
+    settle(batcher, scene)
+    // The same batch meshes: nothing was rebuilt.
+    expect(batcher.root.children).toEqual(before)
+    expect(batcher.root.children.every((m) => m.visible)).toBe(true)
+  })
+
+  it('batches a zone that loaded out of sight, then stops walking it', () => {
+    const { scene, east } = rooms()
+    const batcher = new StaticBatcher(new Group())
+    scene.add(batcher.root)
+    east.visible = false
+    batcher.setZoneVisible('east', false)
+    settle(batcher, scene, 4)
+    expect(batcher.stats).toEqual({ batches: 2, members: 4 })
+    expect(batcher.root.children.filter((m) => m.visible)).toHaveLength(1)
+    // Settled and hidden: a mesh added now isn't noticed until the zone shows.
+    east.add(box(4))
+    settle(batcher, scene)
+    expect(batcher.stats).toEqual({ batches: 2, members: 4 })
+    east.visible = true
+    batcher.setZoneVisible('east', true)
+    settle(batcher, scene)
+    expect(batcher.stats).toEqual({ batches: 2, members: 5 })
+  })
+
+  it('drops a mesh that left while its zone was shown', () => {
+    const { scene, east } = rooms()
+    const batcher = new StaticBatcher(new Group())
+    scene.add(batcher.root)
+    settle(batcher, scene)
+    east.remove(east.children[0])
+    settle(batcher, scene)
+    expect(batcher.stats).toEqual({ batches: 1, members: 2 })
+  })
+})

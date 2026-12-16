@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import { type RapierRigidBody, useRapier } from '@react-three/rapier'
-import { useGround, useWorld, type Walker } from '@runek/core'
+import { useGround, useWorld, useZoneAwake, type Walker } from '@runek/core'
 import { type RefObject, useEffect, useMemo, useRef } from 'react'
 import { type Object3D, Vector3 } from 'three'
 import type { Route } from './route'
@@ -159,9 +159,12 @@ export function RouteDriver({
     }
   }, [route, frame, last, waist, groundAt, now])
 
+  // Out of sight in a zone, a figure isn't moved: its route is a function of time, so it is where
+  // it should be the frame its zone shows again.
+  const awake = useZoneAwake()
   useFrame((_, delta) => {
     const node = frame.current
-    if (!node) return
+    if (!node || !awake.current) return
     const dt = Math.min(delta, 0.1)
     const s = state.current
     const t = now() / 1000 + route.phase - s.lag

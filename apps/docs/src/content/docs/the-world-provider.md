@@ -45,6 +45,8 @@ import { Player } from './runek/Player'
 | `lightBudget` | `number \| { point, spot }` | `{ point: 6, spot: 2 }` | Real lights the world lends to its lamps (`useLight` emitters), each frame to the ones that matter most to the view. Under `WebGPURenderer` every point lamp gets its own light, up to `point` (default 1024). |
 | `shadowRate` | `number` | `30` | How many times a second shadow maps are redrawn. `Infinity` redraws every frame. |
 | `mirrors` | `number \| { planes, scale }` | `2` planes at `0.5` | Reflection planes for mirror surfaces (a `Floor` with `reflect`, a `Road` with `wet`). See [Reflections](#reflections). |
+| `zones` | `boolean` | `true` | Hide `<Zone>`s out of sight from the camera. `false` draws every zone (an editor's orbit camera). See [Zones](#zones). |
+| `lod` | `number \| { scale, budget }` | `1` | How finely components with detail tiers draw by distance: a scale on their declared distances (`0` keeps everything full), and the most drawn at full detail at once. |
 | `batching` | `boolean \| { cell }` | `true` | Merge static parts that share a material into one mesh per material per 20 m cell (or `cell` m). Moving parts and anything inside `<Dynamic>` stay as they are. |
 | `dpr` | `number \| [min, max]` | `[1, 1.5]` | Pixel ratio to render at. A range follows the screen's own up to `max` and steps toward `min` while frames run slow. |
 | `now` | `() => number` | `Date.now` | The world's wall clock, in epoch milliseconds. Walking figures, trips, live day/night and `Clock` read it; pass a server-synced clock so every player sees the same world. |
@@ -261,6 +263,31 @@ const material = useMirrorMaterial({ color: palette.floor, roughness: 0.3 }, ref
 ```
 
 Reflections need `WebGLRenderer`; under `WebGPURenderer` these surfaces draw without one. Anything else that draws the world again should run inside `scenePass()` and skip when `inScenePass()` is true, so passes never nest.
+
+## Zones
+
+Walls don't stop the renderer: a room behind one is drawn in full if it's in front of you. Wrap a room in `<Zone>` and say where its openings are, and the world draws it only when you can see into it.
+
+```tsx
+import { Zone } from '@runek/core'
+
+<Zone
+  id="shop"
+  box={[[-4, 0, -3], [4, 3.5, 3]]}
+  portals={[{ to: 'outside', at: [0, 1.1, 3], size: [1.2, 2.2], facing: 0 }]}
+>
+  <Counter position={[0, 0, -1]} />
+  <Lamp position={[2, 0, -2]} />
+</Zone>
+```
+
+- The viewer is in the smallest zone whose `box` holds the camera (or the avatar, when the camera is in none), and sees that zone, then through each portal in view the zone beyond it, two portals deep. Everything else is hidden.
+- A portal is an opening in the zone's frame: `at` its center, `size` its `[width, height]`, `to` the zone it opens onto, and `facing` the heading you look through it with from this side (`0` looks along +z, like a `Player`'s `yaw`; `"up"` or `"down"` for a level opening such as an open roof). Declare each opening once; the zone on the other side sees back through it.
+- `outside` is everything not in a zone, and is never hidden. Keep a building's shell (what you see from the street) outside its zone and the furnishings inside, or the building vanishes from the skyline while you're elsewhere.
+- A hidden zone isn't drawn, casts no shadow, and its lamps get none of the world's lights, so the room you stand in keeps them. It stays mounted, colliders included, and its batches are kept, so walking back in shows it in the same frame. Components inside skip their per-frame work through `useZoneAwake()`.
+- Leave `box` out and the zone takes the box of what's inside it once things settle.
+
+The library on this site is two zones: the reading room, and the inside of the gallery hall. Facing away from the doorway, the hall's few thousand parts and its dozen lamps cost nothing.
 
 ## useWorld()
 

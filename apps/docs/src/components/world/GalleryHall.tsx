@@ -16,7 +16,7 @@ import {
   Trees,
   Wall,
 } from '@runek/components'
-import { useMaterials, type Vec3, WorldNodes } from '@runek/core'
+import { useMaterials, type Vec3, WorldNodes, Zone } from '@runek/core'
 import { useMemo } from 'react'
 import { CATEGORY_ORDER } from '../../lib/categories'
 import { PREVIEW } from '../../lib/preview'
@@ -309,136 +309,157 @@ export default function GalleryHall({
           />
         ))}
 
-        {/* the scissor stair across the atrium */}
-        <Staircase
-          position={[-FLIGHT.offset, 0, -VOID / 2]}
-          form="floating"
-          steps={FLIGHT.steps}
-          totalHeight={STOREY}
-          width={FLIGHT.width}
-          depth={VOID}
-          color="#5a4632"
-        />
-        <Staircase
-          position={[FLIGHT.offset, STOREY, VOID / 2]}
-          rotation={[0, Math.PI, 0]}
-          form="floating"
-          steps={FLIGHT.steps}
-          totalHeight={STOREY}
-          width={FLIGHT.width}
-          depth={VOID}
-          color="#5a4632"
-        />
-        <Balustrade
-          y={STOREY}
-          northGaps={[flightGap(-FLIGHT.offset), flightGap(FLIGHT.offset)]}
-          southGaps={[]}
-        />
-        <Balustrade y={2 * STOREY} northGaps={[]} southGaps={[flightGap(FLIGHT.offset)]} />
-
-        {/* the plaza under the atrium */}
-        <Rug position={[2.5, 0.01, 0]} size={[5, 8]} seed={21} />
-        <Directory position={[4.6, 0, -2.6]} />
-        <Bench position={[4.4, 0, 3]} rotation={[0, -Math.PI / 2, 0]} seed={5} />
-        <Bench position={[-4.4, 0, 3]} rotation={[0, Math.PI / 2, 0]} seed={6} />
-
-        {/* wayfinding: each floor's name where you arrive on it, and the way back */}
-        {FLOORS.map((floor, i) => {
-          const wall: { position: Vec3; rotation: Vec3 } =
-            i === 0
-              ? { position: [-face, 3.75, 0], rotation: [0, Math.PI / 2, 0] }
-              : i % 2 === 1
-                ? { position: [0, i * STOREY + 3.75, face], rotation: [0, Math.PI, 0] }
-                : { position: [0, i * STOREY + 3.75, -face], rotation: [0, 0, 0] }
-          return (
-            <Sign
-              key={floor.name}
-              {...wall}
-              size={0.42}
-              letterSpacing={0.06}
-              color={floor.accent}
-              glow
-            >
-              {floor.name}
-            </Sign>
-          )
-        })}
-        <Sign
-          position={[face, 3.35, 0]}
-          rotation={[0, -Math.PI / 2, 0]}
-          size={0.13}
-          letterSpacing={0.02}
-          color="#e3cd96"
+        {/* Everything inside the hall's shell is a zone: from the library, with its doorway out
+            of view, none of it is drawn or lit. The shell itself (walls, slabs) stays outside the
+            zone, since it rises over the library's open-topped walls. */}
+        <Zone
+          id="gallery"
+          box={[
+            [-half, 0, -half],
+            [half + VESTIBULE, 3 * STOREY + 4, half],
+          ]}
+          portals={[
+            // west door onto the grounds, and the open top floor
+            {
+              to: 'outside',
+              at: [-half, DOOR.height / 2, 0],
+              size: [DOOR.width, DOOR.height],
+              facing: -Math.PI / 2,
+            },
+            { to: 'outside', at: [0, 3 * STOREY, 0], size: [side, side], facing: 'up' },
+          ]}
         >
-          ← Library
-        </Sign>
+          {/* the scissor stair across the atrium */}
+          <Staircase
+            position={[-FLIGHT.offset, 0, -VOID / 2]}
+            form="floating"
+            steps={FLIGHT.steps}
+            totalHeight={STOREY}
+            width={FLIGHT.width}
+            depth={VOID}
+            color="#5a4632"
+          />
+          <Staircase
+            position={[FLIGHT.offset, STOREY, VOID / 2]}
+            rotation={[0, Math.PI, 0]}
+            form="floating"
+            steps={FLIGHT.steps}
+            totalHeight={STOREY}
+            width={FLIGHT.width}
+            depth={VOID}
+            color="#5a4632"
+          />
+          <Balustrade
+            y={STOREY}
+            northGaps={[flightGap(-FLIGHT.offset), flightGap(FLIGHT.offset)]}
+            southGaps={[]}
+          />
+          <Balustrade y={2 * STOREY} northGaps={[]} southGaps={[flightGap(FLIGHT.offset)]} />
 
-        {/* each floor's runner in its accent */}
-        {FLOORS.map((floor, i) => (
-          <RingRug key={floor.name} y={i * STOREY} accent={floor.accent} seed={30 + i * 4} />
-        ))}
+          {/* the plaza under the atrium */}
+          <Rug position={[2.5, 0.01, 0]} size={[5, 8]} seed={21} />
+          <Directory position={[4.6, 0, -2.6]} />
+          <Bench position={[4.4, 0, 3]} rotation={[0, -Math.PI / 2, 0]} seed={5} />
+          <Bench position={[-4.4, 0, 3]} rotation={[0, Math.PI / 2, 0]} seed={6} />
 
-        {/* light: pendants under the slabs above the ground and first floors, lamps on the
-            open top floor; one per ring side */}
-        {[0, 1].flatMap((i) =>
-          [
-            [0, RING + 2],
-            [0, -(RING + 2)],
-            [RING + 2, 0],
-            [-(RING + 2), 0],
-          ].map(([x, z]) => (
-            <CeilingLight
-              key={`pendant-${i}-${x}-${z}`}
-              position={[x, (i + 1) * STOREY - 0.2, z]}
-              kind="pendant"
-              drop={1.2}
-              intensity={22}
-              seed={i + 3}
-            />
-          )),
-        )}
-        {[
-          [RING + 1, RING + 1],
-          [-(RING + 1), RING + 1],
-          [RING + 1, -(RING + 1)],
-          [-(RING + 1), -(RING + 1)],
-        ].map(([x, z]) => (
-          <Lamp key={`lamp-${x}-${z}`} position={[x, 2 * STOREY, z]} />
-        ))}
-
-        {/* the exhibits, floor by floor */}
-        {floors.map((list, f) =>
-          list.map((exhibit, i) => {
-            const slot = slots[f][i]
-            const opensSection =
-              FLOORS[f].categories.length > 1 &&
-              (i === 0 || list[i - 1].category !== exhibit.category)
+          {/* wayfinding: each floor's name where you arrive on it, and the way back */}
+          {FLOORS.map((floor, i) => {
+            const wall: { position: Vec3; rotation: Vec3 } =
+              i === 0
+                ? { position: [-face, 3.75, 0], rotation: [0, Math.PI / 2, 0] }
+                : i % 2 === 1
+                  ? { position: [0, i * STOREY + 3.75, face], rotation: [0, Math.PI, 0] }
+                  : { position: [0, i * STOREY + 3.75, -face], rotation: [0, 0, 0] }
             return (
-              <ExhibitStand
-                key={exhibit.name}
-                exhibit={exhibit}
-                position={[slot.x, f * STOREY, slot.z]}
-                rotation={slot.rotation}
-                accent={FLOORS[f].accent}
-                section={opensSection ? title(exhibit.category) : undefined}
-                onSelect={onSelect}
-              />
+              <Sign
+                key={floor.name}
+                {...wall}
+                size={0.42}
+                letterSpacing={0.06}
+                color={floor.accent}
+                glow
+              >
+                {floor.name}
+              </Sign>
             )
-          }),
-        )}
-        {/* the miniatures, in a paused physics world of their own: on display, not in play */}
-        <Physics paused>
-          {floors.map((list, f) =>
-            list.map((exhibit, i) => (
-              <ExhibitMini
-                key={exhibit.name}
-                exhibit={exhibit}
-                position={[slots[f][i].x, f * STOREY, slots[f][i].z]}
-                rotation={slots[f][i].rotation}
+          })}
+          <Sign
+            position={[face, 3.35, 0]}
+            rotation={[0, -Math.PI / 2, 0]}
+            size={0.13}
+            letterSpacing={0.02}
+            color="#e3cd96"
+          >
+            ← Library
+          </Sign>
+
+          {/* each floor's runner in its accent */}
+          {FLOORS.map((floor, i) => (
+            <RingRug key={floor.name} y={i * STOREY} accent={floor.accent} seed={30 + i * 4} />
+          ))}
+
+          {/* light: pendants under the slabs above the ground and first floors, lamps on the
+            open top floor; one per ring side */}
+          {[0, 1].flatMap((i) =>
+            [
+              [0, RING + 2],
+              [0, -(RING + 2)],
+              [RING + 2, 0],
+              [-(RING + 2), 0],
+            ].map(([x, z]) => (
+              <CeilingLight
+                key={`pendant-${i}-${x}-${z}`}
+                position={[x, (i + 1) * STOREY - 0.2, z]}
+                kind="pendant"
+                drop={1.2}
+                intensity={22}
+                seed={i + 3}
               />
             )),
           )}
-        </Physics>
+          {[
+            [RING + 1, RING + 1],
+            [-(RING + 1), RING + 1],
+            [RING + 1, -(RING + 1)],
+            [-(RING + 1), -(RING + 1)],
+          ].map(([x, z]) => (
+            <Lamp key={`lamp-${x}-${z}`} position={[x, 2 * STOREY, z]} />
+          ))}
+
+          {/* the exhibits, floor by floor */}
+          {floors.map((list, f) =>
+            list.map((exhibit, i) => {
+              const slot = slots[f][i]
+              const opensSection =
+                FLOORS[f].categories.length > 1 &&
+                (i === 0 || list[i - 1].category !== exhibit.category)
+              return (
+                <ExhibitStand
+                  key={exhibit.name}
+                  exhibit={exhibit}
+                  position={[slot.x, f * STOREY, slot.z]}
+                  rotation={slot.rotation}
+                  accent={FLOORS[f].accent}
+                  section={opensSection ? title(exhibit.category) : undefined}
+                  onSelect={onSelect}
+                />
+              )
+            }),
+          )}
+          {/* the miniatures, in a paused physics world of their own: on display, not in play */}
+          <Physics paused>
+            {floors.map((list, f) =>
+              list.map((exhibit, i) => (
+                <ExhibitMini
+                  key={exhibit.name}
+                  exhibit={exhibit}
+                  position={[slots[f][i].x, f * STOREY, slots[f][i].z]}
+                  rotation={slots[f][i].rotation}
+                />
+              )),
+            )}
+          </Physics>
+        </Zone>
       </group>
 
       {/* the grounds: a moonlit lawn wrapping the hall (stopping at the library's wall), a pond
