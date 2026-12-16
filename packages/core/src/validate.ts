@@ -1,4 +1,5 @@
 import { missingGlyphs } from './coverage.ts'
+import { checkDialogue, type DialogueLine } from './dialogue/state.ts'
 import { DEFAULT_LUMINANCE } from './luminance.ts'
 import { DEFAULT_PALETTE } from './palette.ts'
 import { describeType, isCodeOnly, matches, type SchemaMap } from './prop-schema.ts'
@@ -315,6 +316,9 @@ export function validateWorld(
               message: `"${key}" expects ${describeType(prop)}.`,
               severity: 'warning',
             })
+          } else if (key === 'dialogue' && Array.isArray(value)) {
+            for (const issue of checkDialogue(value as DialogueLine[]))
+              issues.push({ ...issue, path: [...path, 'props', 'dialogue', ...issue.path] })
           }
         }
       }

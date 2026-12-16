@@ -32,10 +32,14 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 
 | Prop | Type | Default | Description |
 |---|---|---|---|
-| `actions` | `InteractionAction[]` | `[]` | What the player can do here. Each names a world `controls` action for its key, so declare it in the world (`controls: { use: ['KeyE'] }`). |
+| `actions` | `InteractionAction[]` | `[]` | What the player can do here. Each is pressed with a world `controls` action: `interact` (E) unless it names another (declare that one in the world: `controls: { read: ['KeyR'] }`). |
 | `radius` | `number` | `2` | How close the avatar must come for the prompt to show, in units. |
 | `promptHeight` | `number` | `1.4` | Height of the prompt above the origin, in units. |
 | `onAction` | `function` (code only) |  |  |
+| `dialogue` | `string \| dialogue[]` |  | Lines it says when talked to (a signpost, a terminal): as `Person`'s `dialogue`, shown in the world's panel, with a Talk action on `interact`. |
+| `speaker` | `string` |  | The speaker's name in the panel. |
+| `onSelect` | `function` (code only) |  | An answer was picked in the conversation: its `id`. |
+| `onDialogue` | `function` (code only) |  | Everything that happens in the conversation. |
 | `children` | `node` (code only) |  |  |
 | `position` | `[x, y, z]` | `[0, 0, 0]` | Position [x, y, z] in units (1 unit = 1 m, Y-up). |
 | `rotation` | `[x, y, z]` | `[0, 0, 0]` | Euler rotation [x, y, z] in radians. |
@@ -47,7 +51,23 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 |---|---|---|---|
 | `id` | `string` | **required** | Passed back to `onAction`. |
 | `label` | `string` | **required** | Shown in the prompt, e.g. `Talk`. |
-| `control` | `string` | **required** | The world `controls` action that triggers it (declare `talk: ['KeyT']` in the world's `controls`). The prompt shows the key bound to it, so a remap relabels it. |
+| `control` | `string` |  | The world `controls` action that triggers it. Default `interact` (E); name your own and declare it in the world's `controls` (`talk: ['KeyT']`). The prompt shows the key bound to it, so a remap relabels it. |
+
+### `Interactable.dialogue`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `say` | `string` | **required** | The words. |
+| `id` | `string` |  | A name for this line, for an answer's `goto`. |
+| `choices` | `DialogueChoice[]` |  | Answers to pick from; the conversation waits until one is picked. |
+
+### `DialogueChoice`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `id` | `string` | **required** | Reported to `onSelect` when picked. |
+| `label` | `string` | **required** | What the player says, shown on the button. |
+| `goto` | `string` |  | The `id` of the line to go to, or `"end"`. Unset: the line after this one. |
 
 ## Registry manifest
 

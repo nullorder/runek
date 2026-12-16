@@ -86,6 +86,7 @@ export default function Workshop() {
   const [ready, setReady] = useState(false)
   const mode = useWorkshop((s) => s.mode)
   const playing = useWorkshop((s) => s.playing)
+  const talking = useWorkshop((s) => s.talking)
   const focusMode = useWorkshop((s) => s.focusMode)
   const paletteOpen = useWorkshop((s) => s.paletteOpen)
   const codeOpen = useLayout((s) => !!s.open[mode]?.code)
@@ -144,11 +145,11 @@ export default function Workshop() {
           <BottomStrip />
         </>
       )}
-      {playing && (
+      {playing && !talking && (
         <div className="ws-playhud">
           <span>
-            <b>WASD</b> move · <b>drag/arrows</b> look · <b>space</b> jump · <b>Esc</b> back to the
-            workshop
+            <b>WASD</b> move · <b>drag/arrows</b> look · <b>space</b> jump · <b>E</b> talk ·{' '}
+            <b>Esc</b> back to the workshop
           </span>
         </div>
       )}

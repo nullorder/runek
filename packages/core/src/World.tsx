@@ -1,9 +1,11 @@
 import { KeyboardControls, type KeyboardControlsEntry, PerformanceMonitor } from '@react-three/drei'
 import { Canvas, type GLProps, useFrame } from '@react-three/fiber'
 import { Physics, useRapier } from '@react-three/rapier'
-import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Object3D } from 'three'
 import { WorldContext } from './context'
+import { DialoguePanel } from './dialogue/DialoguePanel'
+import { type Conversation, DialogueHub } from './dialogue/store'
 import { DEFAULT_FONTS, type WorldFonts } from './font'
 import { useKeySource } from './input'
 import { controlsToMap, resolveControls, type WorldControls } from './keyboard'
@@ -54,6 +56,12 @@ export interface WorldProps {
    *  `false` never. `{ hand: 'left' }` puts the stick on the right. Only drawn when something in
    *  the world uses them (a `Player`, a `useTouchButton`). */
   touch?: WorldTouch
+  /** Draw the conversation panel (`Person` and `Interactable` `dialogue`). Default true; set
+   *  false to draw your own from `onConversation` (or `useConversation()` inside the world). */
+  dialogue?: boolean
+  /** Called with the open conversation each time it changes, and with null when it closes: for
+   *  an app drawing conversations its own way. */
+  onConversation?: (conversation: Conversation | null) => void
   /** Stop the frame loop and physics: no rendering, no steps, no input. Animation clocks
    *  carry on from where they stopped, and anything driven by the wall clock (walking
    *  `Person`s) is simply where it should be on resume. */
@@ -138,6 +146,8 @@ export function World({
   keyboardMap,
   input = true,
   touch,
+  dialogue = true,
+  onConversation,
   paused = false,
   lights = true,
   palette,
@@ -192,6 +202,13 @@ export function World({
   const waters = useMemo(() => new Set<WaterBody>(), [])
   const ladders = useMemo(() => new Set<LadderBody>(), [])
   const touchInput = useMemo(() => new TouchInput(), [])
+  const dialogueHub = useMemo(() => new DialogueHub(), [])
+  const reportConversation = useRef(onConversation)
+  reportConversation.current = onConversation
+  useEffect(
+    () => dialogueHub.subscribe(() => reportConversation.current?.(dialogueHub.snapshot())),
+    [dialogueHub],
+  )
 
   const context = useMemo(
     () => ({
@@ -215,6 +232,7 @@ export function World({
       ladders,
       keyboard: keySource,
       touch: touchInput,
+      dialogue: dialogueHub,
       now: worldNow,
     }),
     [
@@ -235,6 +253,7 @@ export function World({
       ladders,
       keySource,
       touchInput,
+      dialogueHub,
       worldNow,
     ],
   )
@@ -324,6 +343,14 @@ export function World({
           touch={touch}
           enabled={input && !paused}
         />
+        {dialogue && (
+          <DialoguePanel
+            hub={dialogueHub}
+            touch={touchInput}
+            fonts={context.fonts}
+            accent={context.palette.accent}
+          />
+        )}
       </div>
     </KeyboardControls>
   )

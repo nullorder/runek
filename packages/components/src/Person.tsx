@@ -1,6 +1,8 @@
 import { useFrame } from '@react-three/fiber'
 import { CapsuleCollider, type RapierRigidBody, RigidBody } from '@react-three/rapier'
 import {
+  type DialogueEvent,
+  type DialogueLine,
   Dynamic,
   type InteractionAction,
   lazyModule,
@@ -8,7 +10,7 @@ import {
   type PlayerSwim,
   rng,
   sub,
-  useInteraction,
+  useDialogue,
   useMaterial,
   useNodeRenderer,
   useWorld,
@@ -288,9 +290,20 @@ export interface PersonProps extends WorldComponentProps {
    *  action is bound to; pressing one calls `onAction` with its `id`. Only the nearest figure
    *  (or other `Interactable`) in range shows a prompt and takes the key. */
   actions?: InteractionAction[]
-  /** How close the avatar must come for `actions`, in units. */
+  /** How close the avatar must come for `actions` and Talk, in units. */
   actionRadius?: number
   onAction?: (id: string) => void
+  /** What the figure says when talked to: lines in order, each the words alone or
+   *  `{ say, id, choices }` (answers to pick from; an answer's `goto` jumps to a line's `id`, or
+   *  `"end"`). Near it, a Talk action joins the prompt, on the world's `interact` key (E); the
+   *  conversation shows in the world's panel, and the figure stops and faces the avatar until it
+   *  ends. Walking away closes it; talking again picks up where it was, or starts over once
+   *  finished. */
+  dialogue?: DialogueLine[]
+  /** An answer was picked in the conversation: its `id`. */
+  onSelect?: (choiceId: string) => void
+  /** Everything that happens in the conversation: `open`, each `line`, each `choice`, `close`. */
+  onDialogue?: (event: DialogueEvent) => void
   /** Capsule collider, so the figure is something you bump into. */
   collider?: boolean
   /** Render as a bare visual with no `RigidBody`: for a parent that owns the physics
@@ -558,6 +571,9 @@ export function Person({
   actions,
   actionRadius = 2,
   onAction,
+  dialogue,
+  onSelect,
+  onDialogue,
   collider = true,
   physics = true,
   detail = 'auto',
@@ -701,16 +717,45 @@ export function Person({
   const inked = useRef(true)
 
   const root = useRef<Group>(null)
-  const focused = useInteraction(root, {
+  const {
+    focused,
+    talking,
+    talkingRef,
+    actions: offered,
+  } = useDialogue(root, {
+    dialogue,
+    speaker: label ?? null,
     actions: actions ?? NO_ACTIONS,
     radius: actionRadius,
     onAction,
+    onSelect,
+    onDialogue,
   })
   const nameTag = useRef<Group>(null)
   const nodeFrame = useRef<Group>(null)
   const walker = useRef<Group>(null)
   const facing = useRef<Group>(null)
   const bodyRef = useRef<RapierRigidBody>(null)
+  // A standing figure in a conversation turns to the avatar, and back when it ends. A walking one
+  // is turned by its route driver; a seated or lying one stays as it is.
+  const toward = useMemo(() => new Vector3(), [])
+  useFrame((_, delta) => {
+    const f = facing.current
+    if (!f || route || !f.parent) return
+    const turn = talkingRef.current && !p.sit && !p.lie
+    const avatar = player?.current
+    let target = 0
+    if (turn && avatar) {
+      avatar.getWorldPosition(toward)
+      f.parent.worldToLocal(toward)
+      target = Math.atan2(toward.x, toward.z)
+    } else if (Math.abs(f.rotation.y) < 1e-3) {
+      f.rotation.y = 0
+      return
+    }
+    const d = Math.atan2(Math.sin(target - f.rotation.y), Math.cos(target - f.rotation.y))
+    f.rotation.y += d * (1 - Math.exp(-6 * Math.min(delta, 0.1)))
+  })
   const scratch = useMemo(() => new Vector3(), [])
   const walk = useRef<GaitState>({ speed: 0, distance: 0 })
   // Eased blend weights: `stride` is how far into the walk cycle the limbs are (0 standing, 1
@@ -1249,12 +1294,15 @@ export function Person({
 
   // Where floating things go: over the head, which for a lying figure is near the surface at -Z.
   const overhead: Vec3 = p.lie ? [0, 0.32 * H, -0.42 * H] : [0, H + marks.headH * 0.55 + p.drop, 0]
-  // Stacked over the head, bottom to top: name, bubble, emote, action prompt.
+  // Stacked over the head, bottom to top: name, bubble, emote, action prompt. While talking the
+  // words are in the world's panel: the bubble only shows that this one is speaking.
+  const said = talking ? '…' : bubble
+  const sign = talking ? undefined : emote
   const [bubbleH, setBubbleH] = useState(0)
   const above = (y: number): Vec3 => [overhead[0], overhead[1] + y, overhead[2]]
   const bubbleY = (label ? 0.2 : 0.05) * unit
-  const emoteY = bubbleY + (bubble ? bubbleH + 0.05 * unit : 0.08 * unit)
-  const promptY = emoteY + (emote ? 0.3 * unit : 0) + (bubble || emote ? 0.04 * unit : 0)
+  const emoteY = bubbleY + (said ? bubbleH + 0.05 * unit : 0.08 * unit)
+  const promptY = emoteY + (sign ? 0.3 * unit : 0) + (said || sign ? 0.04 * unit : 0)
   const figure = (
     <group ref={root}>
       <primitive object={rig.group} />
@@ -1267,18 +1315,18 @@ export function Person({
             </Sign>
           </group>
         )}
-        {bubble && (
+        {said && (
           <SpeechBubble
-            text={bubble}
+            text={said}
             position={above(bubbleY)}
             onHeight={(h) => setBubbleH((prev) => (Math.abs(prev - h) > 0.002 ? h : prev))}
           />
         )}
-        {emote && <Emote kind={emote} position={above(emoteY)} />}
-        {focused && actions && (
+        {sign && <Emote kind={sign} position={above(emoteY)} />}
+        {focused && !talking && offered.length > 0 && (
           <InteractionPrompt
-            actions={actions}
-            position={above(bubble || emote ? promptY : (label ? 0.26 : 0.08) * unit)}
+            actions={offered}
+            position={above(said || sign ? promptY : (label ? 0.26 : 0.08) * unit)}
           />
         )}
       </group>
@@ -1300,6 +1348,7 @@ export function Person({
     radius,
     waist: marks.waistY,
     unit,
+    talking: talkingRef,
     onArrive: handleArrive,
   }
 

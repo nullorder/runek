@@ -50,6 +50,11 @@ export default function Viewport() {
       avatar={world.avatar}
       controls={world.controls}
       touch={world.touch}
+      onConversation={(talk) =>
+        useWorkshop.setState(
+          talk ? { talking: true } : { talking: false, talkEndedAt: performance.now() },
+        )
+      }
       lights={!hasRig}
       input={playing}
       debug={view.colliders}

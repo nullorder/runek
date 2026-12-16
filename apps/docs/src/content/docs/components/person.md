@@ -74,8 +74,11 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 | `bubble` | `string` |  | A short line in a speech bubble over the head (what the figure is saying or doing right now). Long lines wrap and are cut after a few. |
 | `emote` | `"sleep" \| "alert" \| "think" \| "happy" \| "coffee"` |  | A small animated sign over the head: `sleep` (rising z's), `alert` (a bouncing !), `think` (pulsing dots), `happy` (a heart), `coffee` (a steaming cup). |
 | `actions` | `InteractionAction[]` |  | What the player can do with this figure (`Talk`, `Info`). When the avatar comes within `actionRadius` a prompt shows them over the head, with the key each world `controls` action is bound to; pressing one calls `onAction` with its `id`. Only the nearest figure (or other `Interactable`) in range shows a prompt and takes the key. |
-| `actionRadius` | `number` | `2` | How close the avatar must come for `actions`, in units. |
+| `actionRadius` | `number` | `2` | How close the avatar must come for `actions` and Talk, in units. |
 | `onAction` | `function` (code only) |  |  |
+| `dialogue` | `string \| dialogue[]` |  | What the figure says when talked to: lines in order, each the words alone or `{ say, id, choices }` (answers to pick from; an answer's `goto` jumps to a line's `id`, or `"end"`). Near it, a Talk action joins the prompt, on the world's `interact` key (E); the conversation shows in the world's panel, and the figure stops and faces the avatar until it ends. Walking away closes it; talking again picks up where it was, or starts over once finished. |
+| `onSelect` | `function` (code only) |  | An answer was picked in the conversation: its `id`. |
+| `onDialogue` | `function` (code only) |  | Everything that happens in the conversation: `open`, each `line`, each `choice`, `close`. |
 | `collider` | `boolean` | `true` | Capsule collider, so the figure is something you bump into. |
 | `physics` | `boolean` | `true` | Render as a bare visual with no `RigidBody`: for a parent that owns the physics (e.g. as `Player`'s third-person avatar). When false, `collider` is ignored. |
 | `detail` | `"low" \| "high" \| "auto"` | `"auto"` | `auto` builds the full-detail mesh only within ~10 units of the camera; `high` always; `low` never. |
@@ -161,7 +164,23 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 |---|---|---|---|
 | `id` | `string` | **required** | Passed back to `onAction`. |
 | `label` | `string` | **required** | Shown in the prompt, e.g. `Talk`. |
-| `control` | `string` | **required** | The world `controls` action that triggers it (declare `talk: ['KeyT']` in the world's `controls`). The prompt shows the key bound to it, so a remap relabels it. |
+| `control` | `string` |  | The world `controls` action that triggers it. Default `interact` (E); name your own and declare it in the world's `controls` (`talk: ['KeyT']`). The prompt shows the key bound to it, so a remap relabels it. |
+
+### `Person.dialogue`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `say` | `string` | **required** | The words. |
+| `id` | `string` |  | A name for this line, for an answer's `goto`. |
+| `choices` | `DialogueChoice[]` |  | Answers to pick from; the conversation waits until one is picked. |
+
+### `DialogueChoice`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `id` | `string` | **required** | Reported to `onSelect` when picked. |
+| `label` | `string` | **required** | What the player says, shown on the button. |
+| `goto` | `string` |  | The `id` of the line to go to, or `"end"`. Unset: the line after this one. |
 
 ## Migrate
 

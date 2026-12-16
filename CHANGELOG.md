@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Conversations: a `Person` or `Interactable` with `dialogue` can be talked
+  to. Its prompt offers Talk on E; the lines show in a panel at the bottom
+  of the world (the world's body font, the palette's accent), and a line
+  with `choices` waits for an answer, picked with the number keys, a click
+  or a tap. `goto` on an answer or a line jumps to a line's `id` or ends the
+  conversation. The figure stops and faces you while you talk and catches
+  up with its route after; walking away or Escape closes it, and talking
+  again picks up where it was. All of it is plain JSON in a world file, and
+  `runek validate` checks every `goto`. `onSelect` and `onDialogue` report
+  what happened; `World dialogue={false}` with `onConversation` (or
+  `useConversation()`) lets an app draw conversations its own way. Core
+  adds `useDialogue` for components of your own.
+
 - Touch controls: a world on a phone or tablet draws its own controls once
   the screen is touched. A stick appears under the left thumb (a light push
   walks slowly, a push to the rim runs), dragging anywhere else looks
@@ -32,6 +45,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   new MCP server docs page.
 
 ### Changed
+
+- Every world binds a new `interact` action to E: interaction prompts and
+  Talk use it. An `InteractionAction` no longer needs a `control`; without
+  one it's pressed with `interact`. A world that already uses E for an
+  action of its own sees both fire beside something to interact with;
+  `interact: []` turns the new one off.
 
 - `World` wraps its canvas in a full-size `div` (`position: relative`, 100%
   by 100%), which the touch controls lie in. A world sized by its parent

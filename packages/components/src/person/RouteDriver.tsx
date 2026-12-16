@@ -55,6 +55,9 @@ export interface RouteDriverProps {
   waist: number
   unit: number
   blocked?: SideCheck
+  /** True while the figure is in a conversation: it stops where it is and faces the avatar, its
+   *  route clock falling behind, and makes the time up quicker than after a bump once it ends. */
+  talking?: RefObject<boolean>
   /** Called once when a trip is over, on the first frame it is (even if that was long ago). */
   onArrive?: () => void
 }
@@ -66,6 +69,8 @@ const MAX_DETOUR = 1.6
 const AVATAR_RADIUS = 0.3
 // Route seconds a held-up figure makes back per second, once the way clears.
 const CATCH_UP = 0.25
+// The same after a conversation, which can be long: a minute's talk is a minute of hurrying.
+const TALK_CATCH_UP = 1
 // Seconds between side checks while a detour holds.
 const RECHECK = 0.2
 // Closest a walker lets itself come to the avatar beyond touching: a kinematic body never gives
@@ -91,6 +96,7 @@ export function RouteDriver({
   waist,
   unit,
   blocked,
+  talking,
   onArrive,
 }: RouteDriverProps) {
   const { player, walkers, now = Date.now } = useWorld()
@@ -98,6 +104,8 @@ export function RouteDriver({
   const self = useMemo<Walker>(() => ({ x: 0, z: 0, radius }), [radius])
   const state = useRef({
     lag: 0,
+    // Making up a conversation's lag, at the quicker pace.
+    quick: false,
     offset: 0,
     target: 0,
     checked: 0,
@@ -112,6 +120,7 @@ export function RouteDriver({
       dir: new Vector3(),
       other: new Vector3(),
       avatar: new Vector3(),
+      local: new Vector3(),
     }),
     [],
   )
@@ -244,15 +253,30 @@ export function RouteDriver({
         v.at.copy(last)
       }
     }
+    const talk = talking?.current === true && s.started
+    if (talk) {
+      hold = true
+      s.quick = true
+      v.at.copy(last)
+    }
     // Held time is real frame time, not the clamped step, so the route can't creep on while held.
-    s.lag = hold ? s.lag + delta : Math.max(0, s.lag - CATCH_UP * dt)
+    s.lag = hold ? s.lag + delta : Math.max(0, s.lag - (s.quick ? TALK_CATCH_UP : CATCH_UP) * dt)
+    if (s.lag === 0) s.quick = false
     last.copy(v.at)
     move(v.at)
 
     const f = facing.current
     if (f) {
-      if (!s.started) f.rotation.y = p.heading
-      else f.rotation.y += wrap(p.heading - f.rotation.y) * (1 - Math.exp(-6 * dt))
+      let heading = p.heading
+      if (talk && avatar) {
+        // Face the avatar, in the node's frame the facing turns in.
+        v.other.copy(v.avatar)
+        node.worldToLocal(v.other)
+        node.worldToLocal(v.local.copy(v.at))
+        heading = Math.atan2(v.other.x - v.local.x, v.other.z - v.local.z)
+      }
+      if (!s.started) f.rotation.y = heading
+      else f.rotation.y += wrap(heading - f.rotation.y) * (1 - Math.exp(-6 * dt))
     }
     s.started = true
     gait.current.speed = hold ? 0 : p.speed

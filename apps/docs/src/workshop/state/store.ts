@@ -138,6 +138,10 @@ export interface WorkshopState {
   studio: StudioState
   sandbox: SandboxState
   playing: boolean
+  /** A conversation is open in the played world (hides the play hint; Esc closes it first). */
+  talking: boolean
+  /** When the last conversation closed, so the Esc that closed it doesn't also stop play. */
+  talkEndedAt: number
   focusMode: boolean
   paletteOpen: boolean
   helpOpen: boolean
@@ -229,6 +233,8 @@ export const useWorkshop = create<WorkshopState>(() => ({
     gated: false,
   },
   playing: false,
+  talking: false,
+  talkEndedAt: 0,
   focusMode: false,
   paletteOpen: false,
   helpOpen: false,
