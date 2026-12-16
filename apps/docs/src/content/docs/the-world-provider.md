@@ -38,6 +38,7 @@ import { Player } from './runek/Player'
 | `controls` | `Record<string, string[]>` | built-in | Remap input bindings (action → key codes); serializable. |
 | `fog` | `{ color, near, far }` | off | Linear distance fog; pair the color with the sky's horizon. |
 | `input` | `boolean` | `true` | Read the keyboard. Set `false` to ignore it, e.g. while a modal is open. |
+| `touch` | `boolean \| { hand }` | shown on touch | On-screen controls for phones and tablets. Unset, they appear once the screen is touched; `false` never, `true` always; `{ hand: 'left' }` mirrors them. See [Touch controls](#touch-controls). |
 | `paused` | `boolean` | `false` | Stop rendering and physics until set back to `false`. |
 | `lightBudget` | `number \| { point, spot }` | `{ point: 6, spot: 2 }` | Real lights the world lends to its lamps (`useLight` emitters), each frame to the ones that matter most to the view. Under `WebGPURenderer` every point lamp gets its own light, up to `point` (default 1024). |
 | `shadowRate` | `number` | `30` | How many times a second shadow maps are redrawn. `Infinity` redraws every frame. |
@@ -67,6 +68,35 @@ add your own action names — they become bindings any component can read with
 drei's `useKeyboardControls`. The resolved map is available to components at
 `useWorld().controls`. For a completely custom drei map there's still the
 low-level `keyboardMap` prop, which wins verbatim when given.
+
+## Touch controls
+
+On a phone or tablet a world draws its controls over the canvas once the screen is touched:
+
+- **A stick under the left thumb.** Put a thumb anywhere in the lower-left of the screen and the stick appears under it. A light push walks slowly, a harder push faster, and a push to the rim runs. Lift the thumb to stop.
+- **Looking around.** Drag anywhere else, as with a mouse. Pinch to zoom in third person.
+- **Buttons under the right thumb.** Each one presses one of the world's `controls` actions, so it does exactly what that key does: **Jump** always, **Dive** while swimming (hold it), a labelled button such as **Talk** for each action of whatever prompt is showing, and a view switch in the corner when the world binds `view`.
+
+A key press or a mouse move puts the controls away, so a touchscreen laptop used with a keyboard stays clear; the next touch brings them back. Remapping an action relabels nothing on screen, but the button presses the new key. An action bound to `[]` has no button.
+
+```tsx
+<World touch={{ hand: 'left' }}>{/* stick on the right, buttons on the left */}</World>
+<World touch={false}>{/* never draw them, e.g. when the app has its own */}</World>
+```
+
+The controls are only drawn when something in the world uses them: a `Player` claims the stick and its buttons. Your own components can ask for a button too, for one of the world's actions:
+
+```tsx
+import { useTouchButton } from '@runek/core'
+
+function Torch() {
+  // `torch: ['KeyF']` in the world's controls; the button presses F.
+  useTouchButton('torch', { label: 'Torch' })
+  return null
+}
+```
+
+`useTouchShown()` says whether the controls are up (an `Interactable` prompt drops its key caps then), and `useTouchStick()` gives the stick itself for anything else that moves with it. They take `input={false}` and `paused` like the keyboard: nothing shows and nothing stays pressed.
 
 ## Sharing the page
 

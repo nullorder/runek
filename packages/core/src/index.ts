@@ -160,6 +160,31 @@ export {
   resolveWorldTime,
   sunState,
 } from './time'
+export { useTouchButton, useTouchShown, useTouchStick } from './touch/hooks'
+export type { TouchStick } from './touch/stick'
+export {
+  clampKnob,
+  createStick,
+  DEAD_ZONE,
+  placeBase,
+  pushStick,
+  RUN_AT,
+  releaseStick,
+  STICK_RADIUS,
+  stickAngle,
+  walkShare,
+} from './touch/stick'
+export type {
+  TouchButton,
+  TouchHand,
+  TouchIcon,
+  TouchSlot,
+  TouchSnapshot,
+  WorldTouch,
+} from './touch/store'
+export { HeldKeys, keyForAction, keyForCode, sendKey, TouchInput, touchHand } from './touch/store'
+export type { TouchControlsProps } from './touch/TouchControls'
+export { TouchControls } from './touch/TouchControls'
 export type {
   AvatarView,
   Interactor,

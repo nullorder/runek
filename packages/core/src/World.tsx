@@ -18,6 +18,8 @@ import { glProps } from './renderer'
 import { ShadowRate } from './ShadowRate'
 import { StaticBatching } from './StaticBatching'
 import { resolveWorldTime } from './time'
+import { TouchInput, type WorldTouch } from './touch/store'
+import { TouchControls } from './touch/TouchControls'
 import type {
   AvatarView,
   Interactor,
@@ -46,6 +48,12 @@ export interface WorldProps {
    *  left to the page; set false to ignore the keyboard entirely (e.g. while a modal is
    *  open). Pointer look listens on the canvas only, so it already yields to overlays. */
   input?: boolean
+  /** On-screen controls for touch screens: a stick under one thumb, buttons under the other
+   *  that press this world's `controls` actions. Unset (or `{ hand }`), they appear once the
+   *  screen is touched and step aside when a key or a mouse is used; `true` always shows them,
+   *  `false` never. `{ hand: 'left' }` puts the stick on the right. Only drawn when something in
+   *  the world uses them (a `Player`, a `useTouchButton`). */
+  touch?: WorldTouch
   /** Stop the frame loop and physics: no rendering, no steps, no input. Animation clocks
    *  carry on from where they stopped, and anything driven by the wall clock (walking
    *  `Person`s) is simply where it should be on resume. */
@@ -129,6 +137,7 @@ export function World({
   controls,
   keyboardMap,
   input = true,
+  touch,
   paused = false,
   lights = true,
   palette,
@@ -182,6 +191,7 @@ export function World({
   const interactions = useMemo(() => new Set<Interactor>(), [])
   const waters = useMemo(() => new Set<WaterBody>(), [])
   const ladders = useMemo(() => new Set<LadderBody>(), [])
+  const touchInput = useMemo(() => new TouchInput(), [])
 
   const context = useMemo(
     () => ({
@@ -204,6 +214,7 @@ export function World({
       waters,
       ladders,
       keyboard: keySource,
+      touch: touchInput,
       now: worldNow,
     }),
     [
@@ -223,6 +234,7 @@ export function World({
       waters,
       ladders,
       keySource,
+      touchInput,
       worldNow,
     ],
   )
@@ -239,65 +251,80 @@ export function World({
   return (
     // drei types `domElement` as an element but only listens on it, so any EventTarget works.
     <KeyboardControls map={inputMap} domElement={keySource as HTMLElement}>
-      <Canvas
-        frameloop={paused ? 'never' : 'always'}
-        shadows
-        dpr={[minDpr, ceiling]}
-        camera={{ position: [6, 4, 6], fov: 60 }}
-        gl={gl}
-        onPointerMissed={onPointerMissed}
+      {/* The canvas fills this, and the touch controls lie over it. */}
+      <div
+        style={{ position: 'relative', width: '100%', height: '100%' }}
+        onPointerDownCapture={(event) => {
+          if (event.pointerType === 'touch' && touch !== false) touchInput.setShown(true)
+        }}
       >
-        <WorldContext.Provider value={context}>
-          <KeepClock />
-          <ShadowRate rate={shadowRate} />
-          {batching && (
-            <StaticBatching cell={(typeof batching === 'object' && batching.cell) || 20} />
-          )}
-          {minDpr < maxDpr && (
-            <PerformanceMonitor
-              factor={1}
-              flipflops={4}
-              onChange={({ factor }) =>
-                setDprCeiling(Math.round((minDpr + (maxDpr - minDpr) * factor) * 20) / 20)
-              }
-              onFallback={() => setDprCeiling(minDpr)}
-            />
-          )}
-          {fog && <fog attach="fog" args={[fog.color, fog.near * unit, fog.far * unit]} />}
-          {lights && (
-            <>
-              <ambientLight intensity={0.6} />
-              <directionalLight
-                position={[12, 18, 8]}
-                intensity={1.6}
-                castShadow
-                shadow-mapSize={[2048, 2048]}
-                shadow-camera-near={1}
-                shadow-camera-far={60}
-                shadow-camera-left={-25}
-                shadow-camera-right={25}
-                shadow-camera-top={25}
-                shadow-camera-bottom={-25}
+        <Canvas
+          frameloop={paused ? 'never' : 'always'}
+          shadows
+          dpr={[minDpr, ceiling]}
+          camera={{ position: [6, 4, 6], fov: 60 }}
+          gl={gl}
+          onPointerMissed={onPointerMissed}
+        >
+          <WorldContext.Provider value={context}>
+            <KeepClock />
+            <ShadowRate rate={shadowRate} />
+            {batching && (
+              <StaticBatching cell={(typeof batching === 'object' && batching.cell) || 20} />
+            )}
+            {minDpr < maxDpr && (
+              <PerformanceMonitor
+                factor={1}
+                flipflops={4}
+                onChange={({ factor }) =>
+                  setDprCeiling(Math.round((minDpr + (maxDpr - minDpr) * factor) * 20) / 20)
+                }
+                onFallback={() => setDprCeiling(minDpr)}
               />
-            </>
-          )}
-          <LightBudget
-            point={typeof lightBudget === 'number' ? lightBudget : lightBudget?.point}
-            spot={typeof lightBudget === 'number' ? undefined : lightBudget?.spot}
-          >
-            <MirrorPlanes
-              planes={typeof mirrors === 'number' ? mirrors : mirrors.planes}
-              scale={typeof mirrors === 'number' ? undefined : mirrors.scale}
+            )}
+            {fog && <fog attach="fog" args={[fog.color, fog.near * unit, fog.far * unit]} />}
+            {lights && (
+              <>
+                <ambientLight intensity={0.6} />
+                <directionalLight
+                  position={[12, 18, 8]}
+                  intensity={1.6}
+                  castShadow
+                  shadow-mapSize={[2048, 2048]}
+                  shadow-camera-near={1}
+                  shadow-camera-far={60}
+                  shadow-camera-left={-25}
+                  shadow-camera-right={25}
+                  shadow-camera-top={25}
+                  shadow-camera-bottom={-25}
+                />
+              </>
+            )}
+            <LightBudget
+              point={typeof lightBudget === 'number' ? lightBudget : lightBudget?.point}
+              spot={typeof lightBudget === 'number' ? undefined : lightBudget?.spot}
             >
-              {/* Stepped by <FrameStep> below, never by rapier's own loop. */}
-              <Physics gravity={gravity} paused debug={debug} timeStep="vary">
-                <FrameStep />
-                {children}
-              </Physics>
-            </MirrorPlanes>
-          </LightBudget>
-        </WorldContext.Provider>
-      </Canvas>
+              <MirrorPlanes
+                planes={typeof mirrors === 'number' ? mirrors : mirrors.planes}
+                scale={typeof mirrors === 'number' ? undefined : mirrors.scale}
+              >
+                {/* Stepped by <FrameStep> below, never by rapier's own loop. */}
+                <Physics gravity={gravity} paused debug={debug} timeStep="vary">
+                  <FrameStep />
+                  {children}
+                </Physics>
+              </MirrorPlanes>
+            </LightBudget>
+          </WorldContext.Provider>
+        </Canvas>
+        <TouchControls
+          input={touchInput}
+          controls={resolvedControls}
+          keys={keySource}
+          touch={touch}
+          enabled={input && !paused}
+        />
+      </div>
     </KeyboardControls>
   )
 }

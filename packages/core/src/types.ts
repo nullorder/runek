@@ -8,6 +8,7 @@ import type { WorldLuminance } from './luminance'
 import type { MaterialSlots } from './material'
 import type { WorldPalette } from './palette'
 import type { WorldTime } from './time'
+import type { TouchInput } from './touch/store'
 import type { WaterBody } from './water'
 
 export type Vec3 = [number, number, number]
@@ -212,6 +213,9 @@ export interface WorldContextValue {
    *  none while `input` is off or the world is paused. Listen for `keydown` / `keyup`. Absent
    *  under a hand-rolled provider. */
   keyboard?: EventTarget
+  /** Touch input: the on-screen stick and the buttons components ask for (`useTouchStick`,
+   *  `useTouchButton`). Absent under a hand-rolled provider. */
+  touch?: TouchInput
   /** The world's wall clock, in epoch milliseconds: `<World now>`, or `Date.now`. Read it for
    *  anything that moves or tells time by the wall clock (routes, trips, live day/night, clock
    *  hands), so viewers whose own clocks disagree still see the same world. Stable across

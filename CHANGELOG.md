@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Touch controls: a world on a phone or tablet draws its own controls once
+  the screen is touched. A stick appears under the left thumb (a light push
+  walks slowly, a push to the rim runs), dragging anywhere else looks
+  around, and buttons under the right thumb press the world's `controls`
+  actions: Jump, Dive while swimming, the actions of whatever prompt is up
+  (Talk, Sit, ...), and the view switch. A key press or a mouse move puts
+  them away. `World` and world files take `touch` (`false` never, `true`
+  always, `{ "hand": "left" }` mirrors them). Components can add buttons
+  with `useTouchButton`, and read `useTouchShown` and `useTouchStick`.
+
 - `runek mcp`: a read-only MCP server for agent clients (Claude Code, Cursor,
   VS Code, Codex, Claude Desktop), over stdio. Its tools search the
   components, return one component's props, validate a world, find nodes
@@ -23,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `World` wraps its canvas in a full-size `div` (`position: relative`, 100%
+  by 100%), which the touch controls lie in. A world sized by its parent
+  looks the same; CSS that selected the canvas's wrapper as the parent's
+  direct child needs one more level.
 - `runek validate` and `runek check-world` work in a project that hasn't
   installed `@runek/core` yet: they fall back to a copy of core's world
   checks bundled with the CLI, instead of stopping with "needs

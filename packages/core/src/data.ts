@@ -46,6 +46,7 @@ export type {
 export {
   assignNodeIds,
   isCompositeDef,
+  isWorldTouch,
   parseWorld,
   seedCompositeNodes,
   serializeWorld,

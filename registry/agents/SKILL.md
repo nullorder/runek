@@ -37,7 +37,7 @@ If the `runek` MCP tools are available (`search_components`, `get_component`, `v
 
 - `type` is the PascalCase title (`Bookshelf`); `add` takes the lowercase name (`bookshelf`). `Group` is a built-in container for `children`.
 - Node keys are only `type`, `id`, `anchor`, `props`, `children`. Every component prop goes under `props`.
-- World-level keys: `version` (always 1), `meta`, `unit`, `gravity`, `ground`, `time` ("HH:MM"), `timezone`, `avatar` ("first" | "third" | "overhead"), `controls`, `palette`, `fonts` (`display`, `body`, and `fallback`: a URL or a list, for text the role font can't draw), `stream` (`true` or `{ radius, cell, build, lod, budget, instance }`: mount only nodes near the viewer, for dense worlds; composites placed in one need `bounds`), `luminance` (glow levels `screen`, `sign`, `tube`, `lamp`, `flame`; 1 is face value), `fog`, `nodes`.
+- World-level keys: `version` (always 1), `meta`, `unit`, `gravity`, `ground`, `time` ("HH:MM"), `timezone`, `avatar` ("first" | "third" | "overhead"), `controls`, `touch` (`false` to hide the on-screen touch controls, `{ "hand": "left" }` to mirror them; unset, they appear on a touch screen), `palette`, `fonts` (`display`, `body`, and `fallback`: a URL or a list, for text the role font can't draw), `stream` (`true` or `{ radius, cell, build, lod, budget, instance }`: mount only nodes near the viewer, for dense worlds; composites placed in one need `bounds`), `luminance` (glow levels `screen`, `sign`, `tube`, `lamp`, `flame`; 1 is face value), `fog`, `nodes`.
 
 ## Conventions
 

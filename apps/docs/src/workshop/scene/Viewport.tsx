@@ -49,6 +49,7 @@ export default function Viewport() {
       timezone={world.timezone}
       avatar={world.avatar}
       controls={world.controls}
+      touch={world.touch}
       lights={!hasRig}
       input={playing}
       debug={view.colliders}

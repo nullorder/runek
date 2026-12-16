@@ -53,7 +53,7 @@ export function useInteraction(
   anchor: RefObject<Object3D | null>,
   { actions, radius = 2, onAction, enabled = true }: InteractionOptions,
 ): boolean {
-  const { unit, player, interactions, keyboard, controls } = useWorld()
+  const { unit, player, interactions, keyboard, controls, touch } = useWorld()
   const self = useMemo<Interactor>(() => ({ distance: Number.POSITIVE_INFINITY }), [])
   const [focused, setFocused] = useState(false)
   const v = useMemo(() => ({ at: new Vector3(), from: new Vector3() }), [])
@@ -82,6 +82,20 @@ export function useInteraction(
     const next = isNearest(self, interactions ?? [self])
     if (next !== focused) setFocused(next)
   })
+
+  // While focused, each action is a button on the touch controls; it presses the action's key, so
+  // it arrives below like any other press.
+  const offered = actions.map((a) => `${a.control}\u0000${a.label}`).join('\u0001')
+  useEffect(() => {
+    if (!touch || !focused || !live || !offered) return
+    const removes = offered.split('\u0001').map((entry) => {
+      const [action, label] = entry.split('\u0000')
+      return touch.add({ action, label, slot: 'action' })
+    })
+    return () => {
+      for (const remove of removes) remove()
+    }
+  }, [touch, focused, live, offered])
 
   // The latest callback and actions, so a re-render never re-subscribes the keyboard.
   const latest = useRef({ actions, onAction })
