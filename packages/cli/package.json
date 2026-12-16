@@ -4,7 +4,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "description": "Runek CLI — pull procedural 3D component source into your project (source registry).",
+  "description": "Runek CLI \u2014 pull procedural 3D component source into your project (source registry).",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -33,12 +33,14 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
+    "@runek/core": "workspace:*",
     "@types/node": "catalog:",
+    "tsup": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

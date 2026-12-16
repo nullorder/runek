@@ -15,11 +15,12 @@ npx @runek/cli validate public/world.json    # check types, props, and values in
 npx @runek/cli check-world public/world.json # find buried and floating nodes
 npx @runek/cli preview public/world.json     # a workshop link that opens the world in the browser
 npx @runek/cli skill                         # install the Runek skill for coding agents
+npx @runek/cli mcp                           # read-only MCP server for agent clients (stdio)
 ```
 
 `add` resolves registry dependencies recursively (`house` pulls its walls, floor, roof, door, and window), writes the source verbatim (components import the published `@runek/core`), and installs the npm packages the components need via your detected package manager.
 
-`list`, `info`, `validate`, and `check-world` take `--json` for scripts and agents.
+`list`, `info`, `validate`, and `check-world` take `--json` for scripts and agents. Agent clients can instead start `runek mcp`, which serves the same lookups and checks as read-only MCP tools: `claude mcp add runek --scope project -- npx -y @runek/cli mcp` ([docs](https://runek.nullorder.org/docs/mcp)).
 
 Then compose a world:
 
@@ -56,6 +57,7 @@ Same `seed` → same world, every time.
 --json                  (list, info, validate, check-world) machine-readable output
 --out <path>            (skill) where to write the skill (default: .claude/skills/runek/SKILL.md)
 --open                  (preview) open the link in your browser
+--cwd <path>            (mcp) project root (default: the directory it starts in)
 -v, --version           Print the CLI version
 ```
 

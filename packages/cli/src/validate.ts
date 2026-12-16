@@ -1,7 +1,7 @@
 // `runek validate`: check a world file against the registry's prop schema with core's
 // `validateWorld`, loaded from the user's project like check-world's ground math.
 import { basename } from 'node:path'
-import { type CoreData, listFiles, loadCoreData } from './check.ts'
+import { type CoreData, findCoreData, type LoadedCore, listFiles } from './check.ts'
 import type { SchemaMap } from './lib.ts'
 
 export type JsonPath = (string | number)[]
@@ -21,16 +21,26 @@ export type ValidationReport = {
   issues: (ValidationIssue & { pathString: string })[]
 }
 
-export async function loadValidator(bases: string[]): Promise<ValidateWorld> {
-  const core = (await loadCoreData(bases, 'validate')) as CoreData & {
-    validateWorld?: ValidateWorld
-  }
-  if (typeof core.validateWorld !== 'function') {
+export type LoadedValidator = {
+  validateWorld: ValidateWorld
+  source: LoadedCore['source']
+  version?: string
+}
+
+/** The project's `validateWorld`, else the CLI's bundled copy (see `findCoreData`). */
+export async function findValidator(bases: string[]): Promise<LoadedValidator> {
+  const { core, source, version } = await findCoreData(bases, 'validate')
+  const { validateWorld } = core as CoreData & { validateWorld?: ValidateWorld }
+  if (typeof validateWorld !== 'function') {
     throw new Error(
       'validate needs a newer @runek/core (one that exports validateWorld); update @runek/core to 0.14 or newer',
     )
   }
-  return core.validateWorld
+  return { validateWorld, source, version }
+}
+
+export async function loadValidator(bases: string[]): Promise<ValidateWorld> {
+  return (await findValidator(bases)).validateWorld
 }
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/

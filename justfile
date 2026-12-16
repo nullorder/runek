@@ -137,7 +137,19 @@ gh-release CHANNEL="":
     else
         echo "✓ tag v{{version}} already exists"
     fi
-    git push origin "v{{version}}"
+    # A Pages deployment is keyed by commit, and a commit deploys once: the first deploy
+    # of the release commit has to see the tag, or /r/{{version}}/ isn't published. So
+    # the commit and its tag go up in one push, unless the commit is already on main.
+    git fetch origin main --quiet
+    if git merge-base --is-ancestor HEAD origin/main; then
+        git push origin "v{{version}}"
+        echo "⚠ the release commit was already on origin/main, so its docs deploy ran without"
+        echo "  this tag: /r/{{version}}/ goes live with the next push to main. Next time,"
+        echo "  run 'just publish' before pushing the release commit."
+    else
+        git push --atomic origin HEAD:main "v{{version}}"
+        echo "✓ pushed the release commit and v{{version}} together"
+    fi
     read -r -p "Release title [v{{version}}]: " title </dev/tty || true
     title="${title:-v{{version}}}"
     prerelease_flag=""
@@ -227,7 +239,7 @@ publish-help:
     @echo "  2. check-*-login     verify npm + GitHub credentials"
     @echo "  3. publish-core      build + npm publish @runek/core (public)"
     @echo "  4. publish-cli       build + npm publish @runek/cli (public)"
-    @echo "  5. gh-release        git tag v{{version}} + GitHub release (prompts for notes: generated/CHANGELOG/editor); pre-release if CHANNEL set or a patch (X.Y.Z, Z!=0)"
+    @echo "  5. gh-release        git tag v{{version}}, push it with the release commit (one push, so the docs deploy publishes /r/{{version}}/) + GitHub release (prompts for notes: generated/CHANGELOG/editor); pre-release if CHANNEL set or a patch (X.Y.Z, Z!=0)"
     @echo "  Set the version first with: just version X.Y.Z  (or X.Y.Z-alpha.0 for a prerelease)"
 
 # Remove build output and installed dependencies

@@ -7,16 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/nullorder/runek/compare/v0.19.1...HEAD)
 
+### Added
+
+- `runek mcp`: a read-only MCP server for agent clients (Claude Code, Cursor,
+  VS Code, Codex, Claude Desktop), over stdio. Its tools search the
+  components, return one component's props, validate a world, find nodes
+  buried in or floating above the ground (returning the fixed world rather
+  than writing it), link a workshop preview, read the docs, and report the
+  project's setup. It answers from the registry snapshot that matches the
+  project's `@runek/core`, like `add`, and speaks MCP `2026-07-28` as well as
+  the earlier handshake-based revisions. It writes nothing and needs no
+  dependencies. Add it with
+  `claude mcp add runek --scope project -- npx -y @runek/cli mcp`; see the
+  new MCP server docs page.
+
+### Changed
+
+- `runek validate` and `runek check-world` work in a project that hasn't
+  installed `@runek/core` yet: they fall back to a copy of core's world
+  checks bundled with the CLI, instead of stopping with "needs
+  @runek/core installed". With core installed they still use the project's
+  own.
+
 ### Fixed
 
-- A release tag now publishes its registry snapshot. The docs deploy that a
-  `v*` tag triggers was a silent no-op: GitHub Pages keys a deployment by
-  the commit, and a release tag points at a commit `main` had already
-  deployed, so the tag's build (with the new `/r/<version>/`) never went
-  live. 0.19.1 was never served, so projects on `@runek/core` 0.19.1 got
-  the 0.19.0 component source. The deploy now gives every run its own
-  Pages build version, and a tag deploy fails unless `/r/<version>/` is
-  actually being served afterwards.
+- Release snapshots are published again, and deploys from `main` work
+  again. A GitHub Pages deployment is identified by the commit it was built
+  from and a commit deploys only once, so a release tag pushed after its
+  commit had already deployed changed nothing (0.19.1 was never served,
+  and projects on `@runek/core` 0.19.1 got the 0.19.0 component source).
+  `just publish` now pushes the release commit and its tag in one push,
+  so the commit's first deploy includes `/r/<version>/`, and warns when the
+  commit was pushed first. A tag deploy fails unless `/r/<version>/` is
+  being served afterwards. 0.19.1 goes live with this change's deploy.
 
 ## [0.19.1](https://github.com/nullorder/runek/compare/v0.19.0...v0.19.1) - 2026-11-30
 

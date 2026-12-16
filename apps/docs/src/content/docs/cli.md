@@ -1,6 +1,6 @@
 ---
 title: CLI reference
-summary: "runek init / add / list / info / validate / check-world / preview / skill: pull editable component source into your project and check your worlds."
+summary: "runek init / add / list / info / validate / check-world / preview / skill / mcp: pull editable component source into your project and check your worlds."
 category: reference
 order: 30
 ---
@@ -111,13 +111,21 @@ npx @runek/cli skill [--out <path>] [--overwrite]
 
 Installs the Runek agent skill (served at `/r/agents/SKILL.md`): how to add components, write and check world files, and place things, for coding agents working in your project. It writes `.claude/skills/runek/SKILL.md` by default; `--out` puts it anywhere else, such as another agent's rules folder. An existing file is kept unless you pass `--overwrite`. See [Runek for agents](/docs/for-agents).
 
+## mcp
+
+```bash
+npx @runek/cli mcp [--cwd <path>] [--registry <url|path>] [--core <version|latest>] [--dir <path>]
+```
+
+Runs a read-only [MCP server](/docs/mcp) over stdio, for an agent client to start: tools to search components, read a component's props, validate and ground-check a world, link a preview, and read these docs. You don't run it by hand; add it to your client's config (`claude mcp add runek --scope project -- npx -y @runek/cli mcp`). It writes nothing. `--cwd` sets the project root when the client starts it elsewhere.
+
 ## Options
 
 | Option | Commands | Description |
 |---|---|---|
 | `--registry <url\|path>` | all | Registry base. Defaults to the configured one (`https://runek.nullorder.org/r`). A local path works for development. |
-| `--core <version\|latest>` | add, list, info, validate, skill | Read the registry for this `@runek/core` instead of the project's (see [Versions](#versions)). `latest` is the newest release. |
-| `--dir <path>` | init, add, validate, check-world | Install directory (default `src/runek`). |
+| `--core <version\|latest>` | add, list, info, validate, skill, mcp | Read the registry for this `@runek/core` instead of the project's (see [Versions](#versions)). `latest` is the newest release. |
+| `--dir <path>` | init, add, validate, check-world, mcp | Install directory (default `src/runek`). |
 | `--overwrite` | add, skill | Replace files that already exist (otherwise they're skipped). |
 | `--no-install` | add | Print the dependency install command instead of running it. |
 | `--force` | init | Overwrite an existing `runek.config.json`. |
@@ -127,6 +135,7 @@ Installs the Runek agent skill (served at `/r/agents/SKILL.md`): how to add comp
 | `--json` | list, info, validate, check-world | Machine-readable JSON on stdout, for scripts and agents. |
 | `--out <path>` | skill | Where to write the skill (default `.claude/skills/runek/SKILL.md`). |
 | `--open` | preview | Open the link in your browser. |
+| `--cwd <path>` | mcp | The project root (default: the directory it starts in). |
 | `-v, --version` | — | Print the CLI version (also `runek version`): a pixel banner in a terminal, the bare version when piped. |
 | `-h, --help` | — | Show help. |
 

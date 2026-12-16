@@ -69,6 +69,7 @@ Runek is built to be driven by agents as well as people:
 - **[props.json](https://runek.nullorder.org/r/props.json)** lists every component's props with types, defaults, and docs, and **[world.schema.json](https://runek.nullorder.org/r/world.schema.json)** is a JSON Schema for world files (add it as `"$schema"` for completion and checks in your editor).
 - **The CLI closes the loop:** `runek info <name>` shows a component's props, `runek validate world.json` catches unknown components, misspelled props, and wrong value types (with suggestions), `runek check-world --fix` fixes buried or floating nodes, and `runek preview world.json` prints a workshop link to see the result. `list`, `validate`, and `check-world` take `--json`.
 - **`npx @runek/cli skill`** installs a Runek agent skill into your project (`.claude/skills/runek/SKILL.md`).
+- **`npx @runek/cli mcp`** is a read-only MCP server with the same lookups and checks as tools, for agent clients: `claude mcp add runek --scope project -- npx -y @runek/cli mcp`. See [MCP server](https://runek.nullorder.org/docs/mcp).
 
 See [Runek for agents](https://runek.nullorder.org/docs/for-agents).
 
