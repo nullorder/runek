@@ -4,10 +4,11 @@
 # is the latest stable one, so unreleased source never reaches users. A release tag
 # push redeploys (still from main) to publish its /r/<version>/.
 #
-# Pages keys a deployment by its build version, which actions/deploy-pages takes from the
-# triggering commit. A release tag points at a commit main has already deployed, so its
-# deploy matched the old one, "succeeded", and changed nothing (v0.19.1 never reached /r).
-# The deploy job below creates the deployment itself, with a version unique to the run.
+# A Pages deployment is identified by the commit SHA it was built from, and a commit
+# deploys once: a second deploy of the same commit is a no-op that still "succeeds".
+# So a release's snapshot goes live only if the first deploy of the release commit
+# already sees its tag, which is why `just publish` pushes the commit and the tag
+# together. The tag run checks the snapshot is live and fails loudly when it isn't.
 name: Deploy docs
 
 on:
@@ -29,8 +30,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    outputs:
-      artifact_id: ${{ steps.upload.outputs.artifact_id }}
     steps:
       # Always main, even for a tag push, so a release never rolls the site back.
       # Full history: sync-registry.mjs reads every release tag's registry/.
@@ -71,8 +70,7 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
-      - id: upload
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/docs/dist
 
@@ -83,40 +81,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # What actions/deploy-pages@v4 does, with `pages_build_version` unique per run attempt.
       - id: deployment
-        uses: actions/github-script@v7
-        env:
-          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
-        with:
-          script: |
-            const version = `${context.sha}-${context.runId}-${process.env.GITHUB_RUN_ATTEMPT}`
-            const { data } = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
-              ...context.repo,
-              artifact_id: Number(process.env.ARTIFACT_ID),
-              pages_build_version: version,
-              oidc_token: await core.getIDToken(),
-            })
-            const id = data.id ?? data.status_url?.split('/').pop() ?? version
-            core.info(`Created deployment ${id} for build version ${version}`)
-            core.setOutput('page_url', data.page_url)
-
-            const failed = ['deployment_failed', 'deployment_perms_error', 'deployment_content_failed', 'deployment_cancelled', 'deployment_lost']
-            const deadline = Date.now() + 10 * 60_000
-            let errors = 0
-            while (Date.now() < deadline) {
-              await new Promise((r) => setTimeout(r, 5000))
-              try {
-                const { data: status } = await github.request('GET /repos/{owner}/{repo}/pages/deployments/{id}', { ...context.repo, id })
-                if (status.status === 'succeed') return core.info('Deployed.')
-                if (failed.includes(status.status)) return core.setFailed(`Pages deployment ${status.status}`)
-                core.info(`Status: ${status.status}`)
-              } catch (err) {
-                if (++errors >= 10) return core.setFailed(`Pages status failed: ${err.message}`)
-                core.warning(err.message)
-              }
-            }
-            core.setFailed('Pages deployment timed out')
+        uses: actions/deploy-pages@v4
 
       # A tag deploy exists to publish /r/<version>/: fail loudly if the site doesn't serve it.
       - name: Check the release snapshot is live
@@ -129,5 +95,5 @@ jobs:
             if curl -fsS -o /dev/null "$url"; then echo "live: $url"; exit 0; fi
             sleep 10
           done
-          echo "::error::$url is not served five minutes after the deploy"
+          echo "::error::$url is not served five minutes after the deploy. Pages deploys a commit once, so a release commit pushed (and deployed) before its tag never gets this snapshot from its own deploy; it goes live with the next deploy from main."
           exit 1

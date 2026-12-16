@@ -31,14 +31,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A release tag now publishes its registry snapshot. The docs deploy that a
-  `v*` tag triggers was a silent no-op: GitHub Pages keys a deployment by
-  the commit, and a release tag points at a commit `main` had already
-  deployed, so the tag's build (with the new `/r/<version>/`) never went
-  live. 0.19.1 was never served, so projects on `@runek/core` 0.19.1 got
-  the 0.19.0 component source. The deploy now gives every run its own
-  Pages build version, and a tag deploy fails unless `/r/<version>/` is
-  actually being served afterwards.
+- Release snapshots are published again, and deploys from `main` work
+  again. A GitHub Pages deployment is identified by the commit it was built
+  from and a commit deploys only once, so a release tag pushed after its
+  commit had already deployed changed nothing (0.19.1 was never served,
+  and projects on `@runek/core` 0.19.1 got the 0.19.0 component source).
+  `just publish` now pushes the release commit and its tag in one push,
+  so the commit's first deploy includes `/r/<version>/`, and warns when the
+  commit was pushed first. A tag deploy fails unless `/r/<version>/` is
+  being served afterwards. 0.19.1 goes live with this change's deploy.
 
 ## [0.19.1](https://github.com/nullorder/runek/compare/v0.19.0...v0.19.1) - 2026-11-30
 
