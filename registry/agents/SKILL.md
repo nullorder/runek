@@ -35,9 +35,10 @@ If the `runek` MCP tools are available (`search_components`, `get_component`, `v
 }
 ```
 
-- `type` is the PascalCase title (`Bookshelf`); `add` takes the lowercase name (`bookshelf`). `Group` is a built-in container for `children`.
+- `type` is the PascalCase title (`Bookshelf`); `add` takes the lowercase name (`bookshelf`). `Group` is a built-in container for `children`; `Zone` is one the world hides while it can't be seen (`{ id, box, portals }`, see below).
 - Node keys are only `type`, `id`, `anchor`, `props`, `children`. Every component prop goes under `props`.
-- World-level keys: `version` (always 1), `meta`, `unit`, `gravity`, `ground`, `time` ("HH:MM"), `timezone`, `avatar` ("first" | "third" | "overhead"), `controls`, `touch` (`false` to hide the on-screen touch controls, `{ "hand": "left" }` to mirror them; unset, they appear on a touch screen), `palette`, `fonts` (`display`, `body`, and `fallback`: a URL or a list, for text the role font can't draw), `stream` (`true` or `{ radius, cell, build, lod, budget, instance }`: mount only nodes near the viewer, for dense worlds; composites placed in one need `bounds`), `luminance` (glow levels `screen`, `sign`, `tube`, `lamp`, `flame`; 1 is face value), `fog`, `nodes`.
+- World-level keys: `version` (always 1), `meta`, `unit`, `gravity`, `ground`, `time` ("HH:MM"), `timezone`, `avatar` ("first" | "third" | "overhead"), `controls`, `touch` (`false` to hide the on-screen touch controls, `{ "hand": "left" }` to mirror them; unset, they appear on a touch screen), `palette`, `fonts` (`display`, `body`, and `fallback`: a URL or a list, for text the role font can't draw), `stream` (`true` or `{ radius, cell, build, instance }`: mount only nodes near the viewer, for dense worlds; composites placed in one need `bounds`), `lod` (a number scaling detail distances, or `{ scale, budget }`), `luminance` (glow levels `screen`, `sign`, `tube`, `lamp`, `flame`; 1 is face value), `fog`, `nodes`.
+- Rooms: wrap a room's contents in a `Zone` node (`{ "type": "Zone", "props": { "id": "shop", "portals": [{ "to": "outside", "at": [0, 1.1, 3], "size": [1.2, 2.2], "facing": 0 }] }, "children": [...] }`) and the world skips drawing and lighting it while no portal into it is in view. `facing` is the heading you look through the opening with from inside (`"up"` for an open roof); `"outside"` is everything not in a zone. Keep a building's outer walls outside its zone so it stays on the skyline.
 
 ## Conventions
 

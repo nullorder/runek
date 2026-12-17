@@ -1,10 +1,12 @@
 import { missingGlyphs } from './coverage.ts'
 import { checkDialogue, type DialogueLine } from './dialogue/state.ts'
+import { isLodSetting, LOD_SETTING_HINT } from './lod-setting.ts'
 import { DEFAULT_LUMINANCE } from './luminance.ts'
 import { DEFAULT_PALETTE } from './palette.ts'
 import { describeType, isCodeOnly, matches, type SchemaMap } from './prop-schema.ts'
 import { isStreamSetting, STREAM_SETTING_HINT } from './stream-setting.ts'
 import { isWorldTouch } from './world-data.ts'
+import { checkZones } from './zone-check.ts'
 
 export type JsonPath = (string | number)[]
 
@@ -33,6 +35,7 @@ const WORLD_KEYS = [
   'luminance',
   'fog',
   'stream',
+  'lod',
   'nodes',
 ]
 const NODE_KEYS = ['type', 'id', 'anchor', 'props', 'children']
@@ -82,7 +85,7 @@ export function validateWorld(
   custom: string[] = [],
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = []
-  const types = [...Object.keys(schema), 'Group', ...custom]
+  const types = [...Object.keys(schema), 'Group', 'Zone', ...custom]
   if (!isObj(data))
     return [
       {
@@ -198,6 +201,20 @@ export function validateWorld(
   }
   if (data.stream !== undefined && !isStreamSetting(data.stream))
     issues.push({ path: ['stream'], message: STREAM_SETTING_HINT, severity: 'error' })
+  else if (isObj(data.stream)) {
+    const stream = data.stream as Record<string, unknown>
+    for (const key of ['lod', 'budget'])
+      if (stream[key] !== undefined)
+        issues.push({
+          path: ['stream', key],
+          key: true,
+          message: `"stream.${key}" moved to the world's own "lod" setting${key === 'budget' ? ' ({ "budget" })' : ''}.`,
+          severity: 'warning',
+        })
+  }
+  if (data.lod !== undefined && !isLodSetting(data.lod))
+    issues.push({ path: ['lod'], message: LOD_SETTING_HINT, severity: 'error' })
+  issues.push(...checkZones(data.nodes))
   if (data.fog !== undefined) {
     const fog = data.fog
     if (

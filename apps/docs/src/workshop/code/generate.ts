@@ -36,6 +36,8 @@ const WORLD_FIELDS = [
   'fonts',
   'luminance',
   'fog',
+  'lod',
+  'touch',
 ] as const
 
 const has = (nodes: WorldNode[], type: string): boolean =>
@@ -69,7 +71,7 @@ function jsxNode(
     )
     return
   }
-  const known = node.type === 'Group' || !!SCHEMA[node.type]
+  const known = node.type === 'Group' || node.type === 'Zone' || !!SCHEMA[node.type]
   if (!known) {
     out.push(`${pad}{/* ${node.type}: not in the stock registry, render it yourself */}`)
     return
@@ -130,7 +132,7 @@ export default function App() {
           `import { ${[...types, ...(composites ? ['registry'] : [])].join(', ')} } from '@runek/components'`,
         ]
       : []),
-    `import { World${composites ? ', WorldNodes' : ''} } from '@runek/core'`,
+    `import { World${composites ? ', WorldNodes' : ''}${has(world.nodes, 'Zone') ? ', Zone' : ''} } from '@runek/core'`,
   ]
   const open = worldAttrs.length ? `<World ${worldAttrs.join(' ')}>` : '<World>'
   return `${imports.join('\n')}

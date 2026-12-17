@@ -55,8 +55,11 @@ export default function Viewport() {
           talk ? { talking: true } : { talking: false, talkEndedAt: performance.now() },
         )
       }
+      lod={world.lod}
       lights={!hasRig}
       input={playing}
+      // The edit camera orbits outside every room: hide zones only while walking the world.
+      zones={playing}
       debug={view.colliders}
       onPointerMissed={() => select(null)}
     >

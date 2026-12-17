@@ -153,3 +153,134 @@ describe('StaticBatcher', () => {
     expect(parts.every((p) => p.layers.isEnabled(0))).toBe(true)
   })
 })
+
+describe('StaticBatcher zones', () => {
+  function rooms() {
+    const scene = new Scene()
+    const west = new Group()
+    west.userData.runekZone = 'west'
+    const east = new Group()
+    east.userData.runekZone = 'east'
+    west.add(box(0), box(1))
+    east.add(box(2), box(3))
+    scene.add(west, east)
+    return { scene, west, east }
+  }
+
+  const batchMesh = (batcher: StaticBatcher) => batcher.root.children[0] as Mesh
+  /** The index ranges the batch draws, as [start, count]. */
+  const ranges = (batcher: StaticBatcher) =>
+    batchMesh(batcher).geometry.groups.map((g) => [g.start, g.count])
+  // A box is 36 indices.
+
+  it('merges across zones, each zone one stretch of the batch', () => {
+    const { scene } = rooms()
+    const batcher = new StaticBatcher(new Group())
+    scene.add(batcher.root)
+    settle(batcher, scene)
+    expect(batcher.stats).toEqual({ batches: 1, members: 4 })
+    expect(ranges(batcher)).toEqual([[0, 144]])
+  })
+
+  it('draws only the zones in sight, and keeps the batch for when they show', () => {
+    const { scene, west, east } = rooms()
+    const batcher = new StaticBatcher(new Group())
+    scene.add(batcher.root)
+    settle(batcher, scene)
+    const before = batchMesh(batcher)
+    east.visible = false
+    batcher.setZoneVisible('east', false)
+    settle(batcher, scene)
+    expect(batcher.stats).toEqual({ batches: 1, members: 4 })
+    expect(ranges(batcher)).toEqual([[0, 72]])
+    // The bounds shrink to the west room's two boxes, so culling treats the batch as that room.
+    expect(batchMesh(batcher).geometry.boundingSphere?.center.x).toBeCloseTo(0.5)
+    west.visible = false
+    batcher.setZoneVisible('west', false)
+    expect(batchMesh(batcher).visible).toBe(false)
+    west.visible = true
+    east.visible = true
+    batcher.setZoneVisible('west', true)
+    batcher.setZoneVisible('east', true)
+    settle(batcher, scene)
+    // The same batch mesh: nothing was rebuilt.
+    expect(batchMesh(batcher)).toBe(before)
+    expect(before.visible).toBe(true)
+    expect(ranges(batcher)).toEqual([[0, 144]])
+    expect(before.geometry.boundingSphere?.center.x).toBeCloseTo(1.5)
+  })
+
+  it('splits the draw around a hidden zone between two in sight', () => {
+    const { scene, east } = rooms()
+    const north = new Group()
+    north.userData.runekZone = 'north'
+    north.add(box(5), box(6))
+    scene.add(north)
+    const batcher = new StaticBatcher(new Group())
+    scene.add(batcher.root)
+    settle(batcher, scene)
+    east.visible = false
+    batcher.setZoneVisible('east', false)
+    expect(ranges(batcher)).toEqual([
+      [0, 72],
+      [144, 72],
+    ])
+  })
+
+  it('keeps the outside first and in sight', () => {
+    const { scene, west, east } = rooms()
+    scene.add(box(8))
+    const batcher = new StaticBatcher(new Group())
+    scene.add(batcher.root)
+    settle(batcher, scene)
+    west.visible = false
+    east.visible = false
+    batcher.setZoneVisible('west', false)
+    batcher.setZoneVisible('east', false)
+    expect(ranges(batcher)).toEqual([[0, 36]])
+  })
+
+  it('keeps a hidden zone in its batch when the batch rebuilds for a change in sight', () => {
+    const { scene, west, east } = rooms()
+    const batcher = new StaticBatcher(new Group())
+    scene.add(batcher.root)
+    settle(batcher, scene)
+    east.visible = false
+    batcher.setZoneVisible('east', false)
+    settle(batcher, scene)
+    west.add(box(1.5))
+    settle(batcher, scene)
+    expect(batcher.stats).toEqual({ batches: 1, members: 5 })
+    expect(ranges(batcher)).toEqual([[0, 108]])
+    expect(east.children.every((m) => !m.layers.isEnabled(0))).toBe(true)
+  })
+
+  it('batches a zone that loaded out of sight, then stops walking it', () => {
+    const { scene, east } = rooms()
+    const batcher = new StaticBatcher(new Group())
+    scene.add(batcher.root)
+    east.visible = false
+    batcher.setZoneVisible('east', false)
+    settle(batcher, scene, 4)
+    expect(batcher.stats).toEqual({ batches: 1, members: 4 })
+    expect(ranges(batcher)).toEqual([[0, 72]])
+    // Settled and hidden: a mesh added now isn't noticed until the zone shows.
+    east.add(box(4))
+    settle(batcher, scene)
+    expect(batcher.stats).toEqual({ batches: 1, members: 4 })
+    east.visible = true
+    batcher.setZoneVisible('east', true)
+    settle(batcher, scene)
+    expect(batcher.stats).toEqual({ batches: 1, members: 5 })
+  })
+
+  it('drops a mesh that left while its zone was shown', () => {
+    const { scene, east } = rooms()
+    const batcher = new StaticBatcher(new Group())
+    scene.add(batcher.root)
+    settle(batcher, scene)
+    east.remove(east.children[0])
+    settle(batcher, scene)
+    expect(batcher.stats).toEqual({ batches: 1, members: 3 })
+  })
+})

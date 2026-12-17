@@ -23,8 +23,11 @@ import {
   useLight,
   useMaterial,
   useMaterials,
+  type Vec3,
   World,
   type WorldPalette,
+  Zone,
+  type ZonePortal,
 } from '@runek/core'
 import { useEffect, useMemo, useState } from 'react'
 import GalleryHall from './GalleryHall'
@@ -134,6 +137,18 @@ const GUARD: DialogueLine[] = [
 
 /** Where the east wall opens onto the Workshop. */
 const WORKSHOP_DOOR_Z = 4.6
+
+/** The reading room's zone: inside its walls, up past their tops (it's open to the sky). */
+const LIBRARY_BOX: [Vec3, Vec3] = [
+  [-7, 0, -7],
+  [7, 8, 7],
+]
+/** Its openings: the gallery doorway (west), the Workshop door (east), and the open roof. */
+const LIBRARY_PORTALS: ZonePortal[] = [
+  { to: 'gallery', at: [-6.9, 1.5, 0], size: [2.4, 3], facing: -Math.PI / 2 },
+  { to: 'outside', at: [6.9, 1.5, WORKSHOP_DOOR_Z], size: [2, 3], facing: Math.PI / 2 },
+  { to: 'outside', at: [0, 4.5, 0], size: [14, 14], facing: 'up' },
+]
 
 function RuneStroke({ a, b }: { a: readonly [number, number]; b: readonly [number, number] }) {
   const ax = a[0] * RUNE_SCALE
@@ -282,9 +297,6 @@ export default function LibraryWorld({
         time="21:30"
         dpr={perfParams?.has('dpr') ? Number(perfParams.get('dpr')) : undefined}
         batching={perfParams?.get('batching') !== '0'}
-        // The reading room and the gallery hall seen through its doorway hold a dozen lamps
-        // within view of each other; 8 real lights keep the ones in this room lit.
-        lightBudget={8}
         shadowRate={
           perfParams?.has('shadowRate') ? Number(perfParams.get('shadowRate')) : undefined
         }
@@ -302,62 +314,182 @@ export default function LibraryWorld({
           shadowRange={42}
         />
 
-        {/* The reading room, composed from Walls (not Room) so the right (-x)
+        {/* The reading room is a zone, and the gallery hall's interior another (inside
+            GalleryHall): from where the doorway is out of view, the hall's contents aren't drawn,
+            cast no shadow and lend their lamps no light. */}
+        <Zone id="library" box={LIBRARY_BOX} portals={LIBRARY_PORTALS}>
+          {/* The reading room, composed from Walls (not Room) so the right (-x)
             wall can take a doorway into the gallery hall. Same 14×14 footprint,
             walls at ±6.9 with 0.2 thickness, open to the night sky. */}
-        <Floor size={[14, 14]} color={LIBRARY_PALETTE.wall} />
-        <Wall position={[0, 0, -6.9]} width={14} height={4.5} />
-        <Wall position={[0, 0, 6.9]} width={14} height={4.5} />
-        <Wall
-          position={[6.9, 0, 0]}
-          rotation={[0, Math.PI / 2, 0]}
-          width={14}
-          height={4.5}
-          openings={[{ offset: -WORKSHOP_DOOR_Z, width: 2, height: 3 }]}
-        />
-        <Wall
-          position={[-6.9, 0, 0]}
-          rotation={[0, Math.PI / 2, 0]}
-          width={14}
-          height={4.5}
-          openings={[{ width: 2.4, height: 3 }]}
-        />
+          <Floor size={[14, 14]} color={LIBRARY_PALETTE.wall} />
+          <Wall position={[0, 0, -6.9]} width={14} height={4.5} />
+          <Wall position={[0, 0, 6.9]} width={14} height={4.5} />
+          <Wall
+            position={[6.9, 0, 0]}
+            rotation={[0, Math.PI / 2, 0]}
+            width={14}
+            height={4.5}
+            openings={[{ offset: -WORKSHOP_DOOR_Z, width: 2, height: 3 }]}
+          />
+          <Wall
+            position={[-6.9, 0, 0]}
+            rotation={[0, Math.PI / 2, 0]}
+            width={14}
+            height={4.5}
+            openings={[{ width: 2.4, height: 3 }]}
+          />
 
-        {/* "RUNEK" painted on the left (+x) wall; the right wall hosts the
+          {/* "RUNEK" painted on the left (+x) wall; the right wall hosts the
             gallery doorway instead, with a lintel sign facing the room. */}
-        <WallWord position={[6.78, 2.7, 0]} rotation={[0, -Math.PI / 2, 0]} />
-        {/* the current version, painted small beneath the mark */}
-        {version && (
+          <WallWord position={[6.78, 2.7, 0]} rotation={[0, -Math.PI / 2, 0]} />
+          {/* the current version, painted small beneath the mark */}
+          {version && (
+            <Sign
+              position={[6.78, 1.45, 0]}
+              rotation={[0, -Math.PI / 2, 0]}
+              size={0.16}
+              letterSpacing={0.06}
+              color={RUNE_GREEN}
+            >
+              {`v${version}`}
+            </Sign>
+          )}
           <Sign
-            position={[6.78, 1.45, 0]}
-            rotation={[0, -Math.PI / 2, 0]}
-            size={0.16}
-            letterSpacing={0.06}
-            color={RUNE_GREEN}
+            position={[-6.78, 3.35, 0]}
+            rotation={[0, Math.PI / 2, 0]}
+            size={0.14}
+            letterSpacing={0.02}
+            color="#e3cd96"
           >
-            {`v${version}`}
+            Component Gallery
           </Sign>
-        )}
-        <Sign
-          position={[-6.78, 3.35, 0]}
-          rotation={[0, Math.PI / 2, 0]}
-          size={0.14}
-          letterSpacing={0.02}
-          color="#e3cd96"
-        >
-          Component Gallery
-        </Sign>
 
-        {/* The door to the Workshop: a step outside and a portal. */}
-        <Sign
-          position={[6.78, 3.35, WORKSHOP_DOOR_Z]}
-          rotation={[0, -Math.PI / 2, 0]}
-          size={0.14}
-          letterSpacing={0.02}
-          color="#e3cd96"
-        >
-          Workshop
-        </Sign>
+          {/* The door to the Workshop: a step outside and a portal. */}
+          <Sign
+            position={[6.78, 3.35, WORKSHOP_DOOR_Z]}
+            rotation={[0, -Math.PI / 2, 0]}
+            size={0.14}
+            letterSpacing={0.02}
+            color="#e3cd96"
+          >
+            Workshop
+          </Sign>
+          {/* The Runek mark on the far wall, above the shelves — the room's focal point. */}
+          <RunekEmblem position={[0, 3.2, 6.78]} />
+
+          {/* Nameplate beneath the mark, facing the room (−z, toward the player). */}
+          <group position={[0, 1.7, 6.72]}>
+            <mesh material={nameplate} castShadow receiveShadow>
+              <boxGeometry args={[3.7, 0.46, 0.07]} />
+            </mesh>
+            <Sign
+              position={[0, 0, -0.05]}
+              rotation={[0, Math.PI, 0]}
+              size={0.14}
+              letterSpacing={0.015}
+              color="#e3cd96"
+            >
+              Welcome to Runek Library
+            </Sign>
+          </group>
+
+          {/* Analog clock on the back wall (−z), behind the visitor's spawn. The
+            timezone label rides on the dial as a Sign; the world declares no
+            `body` font, so it falls back to the default bundled in core. */}
+          <Clock position={[0, 2.7, -6.78]} frameColor="#2c2118" accentColor={RUNE_GREEN} />
+          <Sign
+            variant="body"
+            position={[0, 2.447, -6.73]}
+            size={0.07}
+            letterSpacing={0.01}
+            color="#9fb4c8"
+          >
+            {zone}
+          </Sign>
+          <Glow position={[0, 2.7, -5.9]} intensity={4} distance={4.5} color="#cfe0ff" />
+
+          {/* The doc shelves lining the far wall: every book is a clickable doc,
+            grouped into labeled category sections. */}
+          {WALL_SHELVES.map(({ x, seed, label, category }, i) => (
+            <Bookshelf
+              key={x}
+              position={[x, 0.9, 6.5]}
+              rotation={[0, Math.PI, 0]}
+              width={1.1}
+              height={1.8}
+              shelves={SHELF_ROWS}
+              seed={seed}
+              label={label}
+              labelColor={CATEGORY_COLOR[category]}
+              books={shelfBooks[i]}
+              onBookSelect={openDoc}
+            />
+          ))}
+
+          {/* Reading-room warmth: flickering lamps flanking the shelves, a central rug. */}
+          <Lamp position={[-6.2, 0, 6.2]} />
+          <Lamp position={[6.2, 0, 6.2]} />
+          <Rug position={[0, 0.01, 0.4]} size={[7, 3.4]} seed={5} />
+
+          {/* Behind the spawn: the front desk against the RUNEK wall, facing the room, and a
+            reading sofa in the corner by the gallery doorway, with someone settled into it. */}
+          <Desk
+            position={[5.9, 0, -3.6]}
+            rotation={[0, -Math.PI / 2, 0]}
+            seed={4}
+            base="pedestal"
+          />
+          <Monitor position={[6.05, 0.75, -3.6]} rotation={[0, -Math.PI / 2, 0]} seed={9} />
+          <Chair position={[5.15, 0, -3.6]} rotation={[0, Math.PI / 2, 0]} />
+          <Sofa position={[-6.2, 0, -4.5]} rotation={[0, Math.PI / 2, 0]} seed={3} arms="square" />
+          <Person
+            position={[-6.05, 0, -3.88]}
+            rotation={[0, Math.PI / 2, 0]}
+            seed={88}
+            outfit="shirt"
+            topColor="#4d6b7a"
+            accessories={['glasses']}
+            pose="sit"
+          />
+
+          {/* The librarian keeps the shelf wall and a reader waits by the rug, both watching you
+            cross the room. A guard walks the shelves, and two browsers wander the rug on loops
+            that cross, stepping around each other and around you. */}
+          <Person
+            position={[-3.4, 0, 4.6]}
+            rotation={[0, -0.5, 0]}
+            seed={12}
+            kind="scholar"
+            label="Librarian"
+            dialogue={LIBRARIAN}
+          />
+          <Person position={[3.1, 0, 2.4]} rotation={[0, 2.5, 0]} seed={41} kind="traveler" />
+          <Person
+            position={[-4.2, 0, 3.5]}
+            seed={23}
+            kind="guard"
+            patrol={[
+              [0, 0, 0],
+              [8.4, 0, 0],
+            ]}
+            loop="pingpong"
+            pause={2.5}
+            label="Guard"
+            dialogue={GUARD}
+          />
+          <Person position={[-1.6, 0, -0.4]} seed={58} wander={2.2} pose="wave" />
+          <Person position={[1.6, 0, 1]} seed={77} kind="merchant" wander={2.2} speed={1.1} />
+        </Zone>
+
+        {/* The gallery hall beyond the doorway: every component on display,
+            a floor per category, each with its integration guide. Selecting a
+            guide opens the same reader the shelf books use. */}
+        <GalleryHall
+          componentDocs={componentDocs}
+          categories={componentCategories}
+          onSelect={setSelected}
+        />
+
         <Floor
           position={[8.2, 0, WORKSHOP_DOOR_Z]}
           size={[2.6, 2.6]}
@@ -370,116 +502,6 @@ export default function LibraryWorld({
           to="/workshop"
           color={RUNE_GREEN}
         />
-
-        {/* The gallery hall beyond the doorway: every component on display,
-            a floor per category, each with its integration guide. Selecting a
-            guide opens the same reader the shelf books use. */}
-        <GalleryHall
-          componentDocs={componentDocs}
-          categories={componentCategories}
-          onSelect={setSelected}
-        />
-
-        {/* The Runek mark on the far wall, above the shelves — the room's focal point. */}
-        <RunekEmblem position={[0, 3.2, 6.78]} />
-
-        {/* Nameplate beneath the mark, facing the room (−z, toward the player). */}
-        <group position={[0, 1.7, 6.72]}>
-          <mesh material={nameplate} castShadow receiveShadow>
-            <boxGeometry args={[3.7, 0.46, 0.07]} />
-          </mesh>
-          <Sign
-            position={[0, 0, -0.05]}
-            rotation={[0, Math.PI, 0]}
-            size={0.14}
-            letterSpacing={0.015}
-            color="#e3cd96"
-          >
-            Welcome to Runek Library
-          </Sign>
-        </group>
-
-        {/* Analog clock on the back wall (−z), behind the visitor's spawn. The
-            timezone label rides on the dial as a Sign; the world declares no
-            `body` font, so it falls back to the default bundled in core. */}
-        <Clock position={[0, 2.7, -6.78]} frameColor="#2c2118" accentColor={RUNE_GREEN} />
-        <Sign
-          variant="body"
-          position={[0, 2.447, -6.73]}
-          size={0.07}
-          letterSpacing={0.01}
-          color="#9fb4c8"
-        >
-          {zone}
-        </Sign>
-        <Glow position={[0, 2.7, -5.9]} intensity={4} distance={4.5} color="#cfe0ff" />
-
-        {/* The doc shelves lining the far wall: every book is a clickable doc,
-            grouped into labeled category sections. */}
-        {WALL_SHELVES.map(({ x, seed, label, category }, i) => (
-          <Bookshelf
-            key={x}
-            position={[x, 0.9, 6.5]}
-            rotation={[0, Math.PI, 0]}
-            width={1.1}
-            height={1.8}
-            shelves={SHELF_ROWS}
-            seed={seed}
-            label={label}
-            labelColor={CATEGORY_COLOR[category]}
-            books={shelfBooks[i]}
-            onBookSelect={openDoc}
-          />
-        ))}
-
-        {/* Reading-room warmth: flickering lamps flanking the shelves, a central rug. */}
-        <Lamp position={[-6.2, 0, 6.2]} />
-        <Lamp position={[6.2, 0, 6.2]} />
-        <Rug position={[0, 0.01, 0.4]} size={[7, 3.4]} seed={5} />
-
-        {/* Behind the spawn: the front desk against the RUNEK wall, facing the room, and a
-            reading sofa in the corner by the gallery doorway, with someone settled into it. */}
-        <Desk position={[5.9, 0, -3.6]} rotation={[0, -Math.PI / 2, 0]} seed={4} base="pedestal" />
-        <Monitor position={[6.05, 0.75, -3.6]} rotation={[0, -Math.PI / 2, 0]} seed={9} />
-        <Chair position={[5.15, 0, -3.6]} rotation={[0, Math.PI / 2, 0]} />
-        <Sofa position={[-6.2, 0, -4.5]} rotation={[0, Math.PI / 2, 0]} seed={3} arms="square" />
-        <Person
-          position={[-6.05, 0, -3.88]}
-          rotation={[0, Math.PI / 2, 0]}
-          seed={88}
-          outfit="shirt"
-          topColor="#4d6b7a"
-          accessories={['glasses']}
-          pose="sit"
-        />
-
-        {/* The librarian keeps the shelf wall and a reader waits by the rug, both watching you
-            cross the room. A guard walks the shelves, and two browsers wander the rug on loops
-            that cross, stepping around each other and around you. */}
-        <Person
-          position={[-3.4, 0, 4.6]}
-          rotation={[0, -0.5, 0]}
-          seed={12}
-          kind="scholar"
-          label="Librarian"
-          dialogue={LIBRARIAN}
-        />
-        <Person position={[3.1, 0, 2.4]} rotation={[0, 2.5, 0]} seed={41} kind="traveler" />
-        <Person
-          position={[-4.2, 0, 3.5]}
-          seed={23}
-          kind="guard"
-          patrol={[
-            [0, 0, 0],
-            [8.4, 0, 0],
-          ]}
-          loop="pingpong"
-          pause={2.5}
-          label="Guard"
-          dialogue={GUARD}
-        />
-        <Person position={[-1.6, 0, -0.4]} seed={58} wander={2.2} pose="wave" />
-        <Person position={[1.6, 0, 1]} seed={77} kind="merchant" wander={2.2} speed={1.1} />
 
         {/* The avatar's own body, shown when a world (or a visitor) switches to third person. */}
         <Player position={[0, 2, -3.5]} yaw={Number(perfParams?.get('yaw') ?? 0)}>

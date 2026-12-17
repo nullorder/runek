@@ -21,7 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   what happened; `World dialogue={false}` with `onConversation` (or
   `useConversation()`) lets an app draw conversations its own way. Core
   adds `useDialogue` for components of your own.
-
 - Touch controls: a world on a phone or tablet draws its own controls once
   the screen is touched. A stick appears under the left thumb (a light push
   walks slowly, a push to the rim runs), dragging anywhere else looks
@@ -31,7 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them away. `World` and world files take `touch` (`false` never, `true`
   always, `{ "hand": "left" }` mirrors them). Components can add buttons
   with `useTouchButton`, and read `useTouchShown` and `useTouchStick`.
-
 - `runek mcp`: a read-only MCP server for agent clients (Claude Code, Cursor,
   VS Code, Codex, Claude Desktop), over stdio. Its tools search the
   components, return one component's props, validate a world, find nodes
@@ -43,6 +41,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dependencies. Add it with
   `claude mcp add runek --scope project -- npx -y @runek/cli mcp`; see the
   new MCP server docs page.
+- Zones: wrap a room in `<Zone>` (or a `"Zone"` node in a world file) with its
+  openings as portals, and the world stops drawing it while you can't see into
+  it. Through each portal in view the next room shows, two portals deep;
+  anything else is hidden, casts no shadow, and lends its lamps none of the
+  world's lights, so the room you stand in keeps them. A hidden room stays
+  loaded, colliders and all, and shows again the frame its doorway comes into
+  view. Static batches still merge parts across zones, drawing only those in
+  sight, so a zone per room costs no extra draw calls. Portals face a heading,
+  or `"up"` for an open roof. `<World zones>` turns it off; the workshop hides
+  zones only while you walk the world, and shows, lists and exports them while
+  you build. In the library, facing away from the gallery's doorway now takes
+  a fifth of the draw calls it did, and a quarter of the shadow draws.
+- `useLod(ref, Component.lod)`: detail tiers by distance for any component,
+  not only streamed `build`s, and `useZoneAwake()` for per-frame work that
+  can rest while its room is out of sight. `Person`, its routes and `Crowd`
+  stop moving while unseen and pick up where the clock says.
+- A world-level `lod` setting (`1`, or `{ "scale", "budget" }`, also
+  `<World lod>`) scales every detail distance, streamed or not. The
+  workshop's Export as TSX keeps it, and the world's `touch`.
 
 ### Changed
 
@@ -51,11 +68,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one it's pressed with `interact`. A world that already uses E for an
   action of its own sees both fire beside something to interact with;
   `interact: []` turns the new one off.
-
 - `World` wraps its canvas in a full-size `div` (`position: relative`, 100%
   by 100%), which the touch controls lie in. A world sized by its parent
   looks the same; CSS that selected the canvas's wrapper as the parent's
   direct child needs one more level.
+- `stream.lod` and `stream.budget` moved to the world's own `lod`; the old
+  keys still work, with a warning from `runek validate` and the console.
+- `Person`'s full-detail figure now switches by the shared detail rule:
+  built within 10 m of the avatar (was the camera) and dropped past 11.1 m
+  (was 13).
+- The library no longer raises its light budget: its lamps keep their
+  lights at the default of 6 now that the gallery's lamps drop out while the
+  hall is out of sight.
 - `runek validate` and `runek check-world` work in a project that hasn't
   installed `@runek/core` yet: they fall back to a copy of core's world
   checks bundled with the CLI, instead of stopping with "needs

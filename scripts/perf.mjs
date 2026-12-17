@@ -2,8 +2,8 @@
 // Render-performance check for the docs library world.
 //
 // Serves the built docs site (apps/docs/dist), opens /library?perf in headless Chrome, and
-// measures three scenarios: standing at the spawn, facing the gallery hall, and turning a
-// full circle. Per frame it counts draw calls, full-scene passes (every time the world is
+// measures four scenarios: standing at the spawn, facing the gallery hall, turning a full
+// circle, and facing the back wall. Per frame it counts draw calls, full-scene passes (every time the world is
 // rendered again: lens views, rift views), shadow passes, active point/spot lights, shadow
 // casters, material instances and render-target allocations, then checks them against
 // scripts/perf-budget.json. Shadow maps redraw on a timer (`<World shadowRate>`), so how many
@@ -64,11 +64,13 @@ if (update && software) {
   process.exit(1)
 }
 
-// Facing -x, through the library's west doorway into the gallery hall.
+// Facing -x, through the library's west doorway into the gallery hall; and facing the back wall,
+// with the doorway out of view, where the gallery hall's zone is hidden.
 const SCENARIOS = [
   { name: 'spawn', query: '' },
   { name: 'gallery', query: '&yaw=-1.5708' },
   { name: 'turn', query: '', turn: true },
+  { name: 'back', query: '&yaw=3.1416' },
 ]
 const SETTLE_MS = 6000
 const MEASURE_MS = 4000

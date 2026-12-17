@@ -12,6 +12,8 @@ import { controlsToMap, resolveControls, type WorldControls } from './keyboard'
 import { LightBudget } from './LightBudget'
 import type { LadderBody } from './ladder'
 import type { Lens } from './lens'
+import { LodTracker, LodTracking } from './lod'
+import { type LodSetting, lodOptions } from './lod-setting'
 import { DEFAULT_LUMINANCE, type WorldLuminance } from './luminance'
 import type { MaterialSlots } from './material'
 import { MirrorPlanes } from './mirror'
@@ -32,6 +34,8 @@ import type {
   WorldFog,
 } from './types'
 import type { WaterBody } from './water'
+import { ZoneCulling } from './Zone'
+import { ZoneSystem } from './zone-system'
 
 export interface WorldProps {
   unit?: number
@@ -134,6 +138,15 @@ export interface WorldProps {
    *  light, so a big world saves a millisecond or two by not doing it every frame; moving
    *  shadows still read as smooth at the default 30. `Infinity` redraws every frame. */
   shadowRate?: number
+  /** Hide `<Zone>`s out of sight from the camera (behind walls, through no portal in view).
+   *  `false` draws every zone, for an editor's orbit camera or debugging. Default `true`; a world
+   *  without zones is unaffected. */
+  zones?: boolean
+  /** How finely components with detail tiers (`useLod`, a streamed `build`'s `lod`) draw by
+   *  distance: a scale on their declared distances (0 draws everything at full detail), or
+   *  `{ scale, budget }` with `budget` the most drawn at full detail at once, nearest first.
+   *  Default 1, no budget. */
+  lod?: LodSetting
   debug?: boolean
   children?: ReactNode
 }
@@ -164,6 +177,8 @@ export function World({
   now,
   dpr = DEFAULT_DPR,
   batching = true,
+  zones: zoneCulling = true,
+  lod,
   lightBudget,
   mirrors = 2,
   shadowRate = 30,
@@ -209,6 +224,11 @@ export function World({
     () => dialogueHub.subscribe(() => reportConversation.current?.(dialogueHub.snapshot())),
     [dialogueHub],
   )
+  const zones = useMemo(() => new ZoneSystem(), [])
+  zones.enabled = zoneCulling
+  const lodTracker = useMemo(() => new LodTracker(), [])
+  lodTracker.options = lodOptions(lod)
+  lodTracker.unit = unit
 
   const context = useMemo(
     () => ({
@@ -230,6 +250,8 @@ export function World({
       interactions,
       waters,
       ladders,
+      zones,
+      lod: lodTracker,
       keyboard: keySource,
       touch: touchInput,
       dialogue: dialogueHub,
@@ -251,6 +273,8 @@ export function World({
       interactions,
       waters,
       ladders,
+      zones,
+      lodTracker,
       keySource,
       touchInput,
       dialogueHub,
@@ -331,6 +355,10 @@ export function World({
                 <Physics gravity={gravity} paused debug={debug} timeStep="vary">
                   <FrameStep />
                   {children}
+                  {/* After the children, so the camera is where the Player just put it; the light
+                      pool (a parent) scores lamps after this. */}
+                  <ZoneCulling zones={zones} />
+                  <LodTracking tracker={lodTracker} />
                 </Physics>
               </MirrorPlanes>
             </LightBudget>

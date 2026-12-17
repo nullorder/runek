@@ -11,9 +11,11 @@ import {
   rng,
   sub,
   useDialogue,
+  useLod,
   useMaterial,
   useNodeRenderer,
   useWorld,
+  useZoneAwake,
   type Vec3,
   type WorldComponentProps,
   waterAt,
@@ -317,9 +319,9 @@ export interface PersonProps extends WorldComponentProps {
 const WALK_SPEED: Record<PersonAge, number> = { child: 1, adult: 1.3, elder: 0.8 }
 /** Walking speed (m/s) at which the walk cycle reaches full swing. */
 const CRUISE = 1.3
-/** Full detail builds inside LOD_IN units of the camera and drops past LOD_OUT. */
-const LOD_IN = 10
-const LOD_OUT = 13
+/** Full detail builds within about 10 units of the viewer and drops past 11.1 (the shared
+ *  tier hysteresis brings it back at 90% of the distance). */
+const PERSON_LOD = { simple: 11.1 }
 /** Past these distances a figure is posed every third frame, then every sixth. */
 const POSE_THIRD = 22
 const POSE_SIXTH = 45
@@ -676,8 +678,11 @@ export function Person({
 
   // ---- level of detail -------------------------------------------------------------------------
   const distance = useRef(Number.POSITIVE_INFINITY)
-  const [close, setClose] = useState(false)
-  const wantNear = detail === 'high' || (detail === 'auto' && close)
+  const root = useRef<Group>(null)
+  const tier = useLod(root, detail === 'auto' ? PERSON_LOD : undefined, 'simple')
+  const wantNear = detail === 'high' || (detail === 'auto' && tier === 'full')
+  // Out of sight in a zone: not posed at all.
+  const awake = useZoneAwake()
   // The coarse build always comes first (it's quick), so a figure is never missing for long.
   const far = useBuild(spec, key, 'far', true, distance)
   const near = useBuild(spec, key, 'near', wantNear, distance)
@@ -716,7 +721,6 @@ export function Person({
   }, [parts, detailed, shown])
   const inked = useRef(true)
 
-  const root = useRef<Group>(null)
   const {
     focused,
     talking,
@@ -926,6 +930,7 @@ export function Person({
   const unposed = useRef({ frame: Math.floor(rng(sub(seed, 3))() * 6), owed: 0 })
 
   useFrame((state, frameDt) => {
+    if (!awake.current) return
     const t = state.clock.elapsedTime
     const b = rig.bones
     const rest = unposed.current
@@ -934,10 +939,6 @@ export function Person({
     if (root.current) {
       distance.current =
         root.current.getWorldPosition(scratch).distanceTo(state.camera.position) / unit
-      if (detail === 'auto') {
-        if (!close && distance.current < LOD_IN) setClose(true)
-        else if (close && distance.current > LOD_OUT) setClose(false)
-      }
       const ink = distance.current < INK_RANGE
       if (meshes && (ink !== inked.current || meshes.lines[0]?.visible !== ink)) {
         inked.current = ink

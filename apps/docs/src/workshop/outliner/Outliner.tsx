@@ -18,11 +18,12 @@ import { Thumb } from './Thumbs'
 
 type Tab = 'scene' | 'add' | 'templates' | 'snippets'
 
-const CONTAINERS = new Set(['Group', 'Player', 'Interactable'])
+const CONTAINERS = new Set(['Group', 'Zone', 'Player', 'Interactable'])
 
 /** A short hint after the type: a Sign's text, a label, a seed. */
 function hint(node: WorldNode) {
   const p = node.props ?? {}
+  if (node.type === 'Zone' && typeof p.id === 'string') return p.id
   const text = p.children ?? p.label ?? p.name ?? p.text ?? p.bubble
   if (typeof text === 'string' && text) return `“${text.slice(0, 18)}”`
   if (typeof p.kind === 'string') return p.kind
@@ -55,7 +56,11 @@ function Tree({
     <ul className="ws-tree">
       {nodes.map((node, index) => {
         const id = node.id as string
-        const known = node.type === 'Group' || !!SCHEMA[node.type] || custom.includes(node.type)
+        const known =
+          node.type === 'Group' ||
+          node.type === 'Zone' ||
+          !!SCHEMA[node.type] ||
+          custom.includes(node.type)
         const open = !collapsed[id]
         const marker = drop?.id === id ? `is-drop-${drop.where}` : ''
         return (

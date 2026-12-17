@@ -112,6 +112,10 @@ export type { Lens } from './lens'
 export { useLensPosition } from './lens'
 export type { LightEmitter, LightKind, LightLook, PointLighting } from './light'
 export { LightPool, LightPoolContext, useLight } from './light'
+export type { LodSubject } from './lod'
+export { LOD_EVERY, LodTracker, useLod } from './lod'
+export type { LodOptions, LodSetting } from './lod-setting'
+export { DEFAULT_LOD, isLodSetting, lodOptions } from './lod-setting'
 export type { LuminanceLevel, WorldLuminance } from './luminance'
 export { DEFAULT_LUMINANCE } from './luminance'
 export type {
@@ -262,3 +266,19 @@ export {
   serializeWorld,
   unpackComposite,
 } from './world-data'
+export type { ZoneProps } from './Zone'
+export { useZoneAwake, Zone, ZoneScopeProvider } from './Zone'
+export { checkZones } from './zone-check'
+export { useZoneId } from './zone-context'
+export type { ZoneRecord } from './zone-system'
+export { ZoneSystem } from './zone-system'
+export type { PlacedPortal, ZonePortal, ZoneShape } from './zone-visibility'
+export {
+  OUTSIDE,
+  PORTAL_DEPTH,
+  placePortal,
+  portalInView,
+  visibleZones,
+  ZONE_KEY,
+  zoneAt,
+} from './zone-visibility'

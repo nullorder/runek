@@ -5,12 +5,14 @@ import type { WorldFonts } from './font'
 import type { WorldControls } from './keyboard'
 import type { LadderBody } from './ladder'
 import type { Lens } from './lens'
+import type { LodTracker } from './lod'
 import type { WorldLuminance } from './luminance'
 import type { MaterialSlots } from './material'
 import type { WorldPalette } from './palette'
 import type { WorldTime } from './time'
 import type { TouchInput } from './touch/store'
 import type { WaterBody } from './water'
+import type { ZoneSystem } from './zone-system'
 
 export type Vec3 = [number, number, number]
 
@@ -210,6 +212,12 @@ export interface WorldContextValue {
   /** Every ladder a figure can climb (`useLadderBody`): a `Ladder`, a `Ship`'s side, a `Pool`'s
    *  steps. Mutable, like `walkers`. Absent under a hand-rolled provider, where nothing climbs. */
   ladders?: Set<LadderBody>
+  /** The world's zones (`<Zone>`): which are in sight from the camera. Read through
+   *  `useZoneAwake()`; absent under a hand-rolled provider, where nothing is hidden. */
+  zones?: ZoneSystem
+  /** Detail tiers by distance for components mounted through React (`useLod`). Absent under a
+   *  hand-rolled provider, where everything draws at full detail. */
+  lod?: LodTracker
   /** The world's keyboard: window key events the world reads, so none aimed at a text field and
    *  none while `input` is off or the world is paused. Listen for `keydown` / `keyup`. Absent
    *  under a hand-rolled provider. */

@@ -11,11 +11,9 @@ export type StreamSetting =
       cell?: number
       /** Mount components that have a `build` from it, without React. Default true. */
       build?: boolean
-      /** Stretch every component's declared LOD distances by this much; 0 draws all at full
-       *  detail. Default 1. */
+      /** @deprecated Use the world's own `lod` setting. */
       lod?: number
-      /** The most built nodes drawn at full detail, nearest first; past it, those that offer a
-       *  `simple` tier draw it. Default unlimited. */
+      /** @deprecated Use the world's own `lod` setting (`{ budget }`). */
       budget?: number
       /** Draw identical built parts across nodes as one instanced mesh per cell. Default true. */
       instance?: boolean

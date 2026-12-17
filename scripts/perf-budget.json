@@ -30,11 +30,22 @@
       "casters": 500,
       "materials": 570,
       "allocs": 10
+    },
+    "back": {
+      "draws": 70,
+      "shadowDraws": 130,
+      "scenePasses": 2,
+      "shadowPasses": 1,
+      "lights": 10,
+      "casters": 140,
+      "materials": 110,
+      "allocs": 10
     }
   },
   "timing": {
     "spawn": { "minFps": 60 },
     "gallery": { "minFps": 60 },
-    "turn": { "minFps": 60 }
+    "turn": { "minFps": 60 },
+    "back": { "minFps": 60 }
   }
 }

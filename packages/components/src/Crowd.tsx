@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Dynamic, rng, skipMirrors, useWorld, type Vec3, waterAt } from '@runek/core'
+import { Dynamic, rng, skipMirrors, useWorld, useZoneAwake, type Vec3, waterAt } from '@runek/core'
 import { useEffect, useMemo, useRef } from 'react'
 import {
   BoxGeometry,
@@ -250,11 +250,12 @@ export function Crowd({
     }),
     [],
   )
+  const awake = useZoneAwake()
   useFrame(() => {
     const coat = coats.current
     const leg = legs.current
     const tag = tags.current
-    if (!coat || !leg || !tag) return
+    if (!coat || !leg || !tag || !awake.current) return
     const seconds = now() / 1000
     const anchor = player?.current
     // The player in the crowd's own frame, where the lanes are.

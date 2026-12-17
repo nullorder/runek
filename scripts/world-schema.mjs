@@ -86,8 +86,8 @@ export function worldSchema(components) {
     properties: {
       type: {
         description:
-          'Component name (PascalCase registry key), `Group` for a plain transform, or one of your own components.',
-        anyOf: [{ enum: ['Group', ...types] }, { type: 'string' }],
+          'Component name (PascalCase registry key), `Group` for a plain transform, `Zone` for a room the world hides while out of sight, or one of your own components.',
+        anyOf: [{ enum: ['Group', 'Zone', ...types] }, { type: 'string' }],
       },
       id: { type: 'string', description: 'Stable identity; the editor fills it in.' },
       anchor: {
@@ -99,11 +99,58 @@ export function worldSchema(components) {
       children: { type: 'array', items: { $ref: '#/$defs/node' } },
     },
     additionalProperties: false,
-    allOf: types.map((type) => ({
+    allOf: [...types, 'Zone'].map((type) => ({
       if: { properties: { type: { const: type } }, required: ['type'] },
       // biome-ignore lint/suspicious/noThenProperty: JSON Schema's if/then keyword
       then: { properties: { props: { $ref: `#/$defs/props.${type}` } } },
     })),
+  }
+
+  const vec3 = { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 }
+  $defs['props.Zone'] = {
+    type: 'object',
+    description:
+      "A space hidden while it can't be seen: the viewer sees its own zone, and through each portal in view the zone beyond (two portals deep).",
+    required: ['id'],
+    properties: {
+      id: { type: 'string', description: 'Unique in the world; portals name it in `to`.' },
+      box: {
+        type: 'array',
+        items: vec3,
+        minItems: 2,
+        maxItems: 2,
+        description:
+          "[[minX, minY, minZ], [maxX, maxY, maxZ]] in the zone's frame. Left out, the box of what's inside.",
+      },
+      portals: {
+        type: 'array',
+        description: 'Openings onto other zones; declare each once, on either side.',
+        items: {
+          type: 'object',
+          required: ['to', 'at', 'size'],
+          properties: {
+            to: { type: 'string', description: 'The zone it opens onto, or "outside".' },
+            at: { ...vec3, description: "The opening's center, in the zone's frame." },
+            size: {
+              type: 'array',
+              items: { type: 'number', exclusiveMinimum: 0 },
+              minItems: 2,
+              maxItems: 2,
+              description: '[width, height] upright, or [width, depth] for a level opening.',
+            },
+            facing: {
+              anyOf: [{ type: 'number' }, { enum: ['up', 'down'] }],
+              description:
+                'The way you look through it from this zone: a heading in radians (0 looks along +z), or "up" / "down" for a level opening such as an open roof. Left out, seen from either side.',
+            },
+          },
+          additionalProperties: false,
+        },
+      },
+      position: vec3,
+      rotation: vec3,
+    },
+    additionalProperties: false,
   }
 
   return {
@@ -198,7 +245,7 @@ export function worldSchema(components) {
       },
       stream: {
         description:
-          'Mount only the nodes near the viewer, for dense worlds: true, or { radius, cell, build, lod, budget, instance }.',
+          'Mount only the nodes near the viewer, for dense worlds: true, or { radius, cell, build, instance }.',
         anyOf: [
           { type: 'boolean' },
           {
@@ -214,21 +261,39 @@ export function worldSchema(components) {
               lod: {
                 type: 'number',
                 minimum: 0,
-                default: 1,
-                description:
-                  "Stretch components' declared LOD distances by this much; 0 draws everything at full detail.",
+                deprecated: true,
+                description: "Moved to the world's own `lod` setting.",
               },
               budget: {
                 type: 'number',
                 exclusiveMinimum: 0,
-                description:
-                  'The most built nodes drawn at full detail, nearest first; the rest draw a simple tier where offered.',
+                deprecated: true,
+                description: "Moved to the world's own `lod` setting (`{ budget }`).",
               },
               instance: {
                 type: 'boolean',
                 default: true,
                 description:
                   'Draw identical built parts across nodes as one instanced mesh per cell.',
+              },
+            },
+            additionalProperties: false,
+          },
+        ],
+      },
+      lod: {
+        description:
+          'How finely things with detail tiers draw by distance: a scale on their declared distances (0 draws everything at full detail), or { scale, budget }.',
+        anyOf: [
+          { type: 'number', minimum: 0, default: 1 },
+          {
+            type: 'object',
+            properties: {
+              scale: { type: 'number', minimum: 0, default: 1 },
+              budget: {
+                type: 'number',
+                exclusiveMinimum: 0,
+                description: 'The most drawn at full detail at once, nearest first.',
               },
             },
             additionalProperties: false,
