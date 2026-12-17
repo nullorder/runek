@@ -1,6 +1,6 @@
 ---
 title: CLI reference
-summary: "runek init / add / list / info / validate / check-world / preview / skill / mcp: pull editable component source into your project and check your worlds."
+summary: "runek init / add / diff / update / list / info / validate / check-world / preview / skill / mcp: pull editable component source into your project, keep it up to date, and check your worlds."
 category: reference
 order: 30
 ---
@@ -25,11 +25,67 @@ Pulls one or more components. For each, it:
 
 1. resolves **registry dependencies** recursively (e.g. `house` also pulls its walls, floor, roof, door, and window as source),
 2. writes the source into your install directory verbatim (components import `@runek/core` from npm, so there's no import to rewrite),
-3. installs the npm **dependencies**, including `@runek/core`, with your package manager (auto-detected from the lockfile).
+3. installs the npm **dependencies**, including `@runek/core`, with your package manager (auto-detected from the lockfile),
+4. records what it wrote in [`runek.lock.json`](#runeklockjson), so `diff` and `update` can later tell your edits from the registry's.
 
 ```bash
 npx @runek/cli add player terrain bookshelf
 ```
+
+## diff
+
+```bash
+npx @runek/cli diff [name...] [options]
+```
+
+Compares your components with the registry. Without names it lists every installed component: the release it came from, the release it would move to, and a status.
+
+```text
+$ npx @runek/cli diff --core latest
+registry 0.19.1 (--core latest)
+  bench      0.17.0 → 0.19.1   update     Bench.tsx +84 -71
+  bookshelf  0.17.0 → 0.19.1   conflict   Bookshelf.tsx (1 conflict)
+  chair      0.17.0 → 0.19.1   merge      Chair.tsx yours +2 -0, registry +1 -1
+  sign       0.17.0 → 0.19.1   update     Sign.tsx +108 -19, nodes/text.ts (new)
+  + adds ladder (new dependencies)
+```
+
+| Status | Means |
+|---|---|
+| `up to date` | Your files match the release. |
+| `update` | The registry changed the component and you didn't. |
+| `edited` | You changed it and the registry didn't. |
+| `merge` | Both changed it, on different lines: `update` combines them. |
+| `conflict` | Both changed the same lines. |
+| `removed` | The release no longer has this component; your files stay. |
+
+With names, it prints the unified diff `update` would apply to each file. `--local` shows your own edits instead (the release you installed → your file), `--upstream` the registry's (that release → the new one). `--json` gives the table as data; `--exit-code` exits 1 when an update would change anything, for CI.
+
+It targets the release matching your installed `@runek/core`, like every command; `--core latest` previews an upgrade.
+
+## update
+
+```bash
+npx @runek/cli update [name...] [options]
+```
+
+Re-pulls components and keeps your edits: each file is merged three ways, between the release you installed, your file, and the target release. Lines only the registry changed take its version, lines only you changed keep yours, and lines both changed are marked as a conflict, the way git marks them:
+
+```text
+<<<<<<< yours
+    frame: { color: color ?? '#5a3d2b' },
+=======
+    frame: { slot: 'wood', color: color ?? palette.wood },
+>>>>>>> registry 0.19.1
+```
+
+A conflicted file won't compile until you pick, and `update` lists them and exits 1. Files a release adds are written, files it drops stay as yours, new registry dependencies are added, and the npm dependencies are installed as `add` does. `runek.lock.json` then points at the new release.
+
+- **The usual upgrade** is `update --core latest`: it moves every component and `@runek/core` together. Or bump `@runek/core` yourself and run `update`.
+- **Moving to a new release line** (0.19 → 0.20) updates every component: naming only some is refused, since the others would be left on an API the new core may have changed (`--force` does it anyway). Within a line, name what you like.
+- `--dry-run` reports and writes nothing; `--overwrite` takes the registry's files and drops your edits.
+- **Projects from before the lock** work too: `update` finds the release each component came from by comparing your files with each served release. When you've edited a file it takes the closest release and says the base was guessed.
+- **Formatters:** if Biome or Prettier rewrites the component folder, every file reads as edited and merges trip over formatting. Leave the folder out of the formatter.
 
 ## list
 
@@ -124,15 +180,18 @@ Runs a read-only [MCP server](/docs/mcp) over stdio, for an agent client to star
 | Option | Commands | Description |
 |---|---|---|
 | `--registry <url\|path>` | all | Registry base. Defaults to the configured one (`https://runek.nullorder.org/r`). A local path works for development. |
-| `--core <version\|latest>` | add, list, info, validate, skill, mcp | Read the registry for this `@runek/core` instead of the project's (see [Versions](#versions)). `latest` is the newest release. |
-| `--dir <path>` | init, add, validate, check-world, mcp | Install directory (default `src/runek`). |
-| `--overwrite` | add, skill | Replace files that already exist (otherwise they're skipped). |
-| `--no-install` | add | Print the dependency install command instead of running it. |
-| `--force` | init | Overwrite an existing `runek.config.json`. |
+| `--core <version\|latest>` | add, diff, update, list, info, validate, skill, mcp | Read the registry for this `@runek/core` instead of the project's (see [Versions](#versions)). `latest` is the newest release. |
+| `--dir <path>` | init, add, diff, update, validate, check-world, mcp | Install directory (default `src/runek`). |
+| `--overwrite` | add, update, skill | Replace files that already exist (otherwise they're skipped); for `update`, take the registry's files over your edits. |
+| `--no-install` | add, update | Print the dependency install command instead of running it. |
+| `--force` | init, update | Overwrite an existing `runek.config.json`; let `update` move only some components to a new release line. |
+| `--local`, `--upstream` | diff | Show your edits, or the registry's changes, instead of what `update` would do. |
+| `--exit-code` | diff | Exit 1 when an update would change anything. |
+| `--dry-run` | update | Report what would change and write nothing. |
 | `--strict` | validate, check-world | Exit non-zero on any issue (validate: warnings too). |
 | `--fix` | check-world | Write the suggested Y values into the world file. |
 | `--tolerance <units>` | check-world | Allowed gap before a node is flagged (default `0.08`). |
-| `--json` | list, info, validate, check-world | Machine-readable JSON on stdout, for scripts and agents. |
+| `--json` | list, info, diff, validate, check-world | Machine-readable JSON on stdout, for scripts and agents. |
 | `--out <path>` | skill | Where to write the skill (default `.claude/skills/runek/SKILL.md`). |
 | `--open` | preview | Open the link in your browser. |
 | `--cwd <path>` | mcp | The project root (default: the directory it starts in). |
@@ -151,6 +210,24 @@ Runs a read-only [MCP server](/docs/mcp) over stdio, for an agent client to star
 
 - **registry** — where components are fetched from: the base URL or path, without a version (the CLI adds it).
 - **dir** — where component source is written. The runtime comes from the `@runek/core` npm package, not copied here.
+
+## runek.lock.json
+
+Written by `add` and `update`, beside the config; commit it with your source. For each component, the registry release its files came from and a hash of each file as the registry served it:
+
+```json
+{
+  "version": 1,
+  "components": {
+    "bookshelf": {
+      "registry": "0.19.1",
+      "files": { "Bookshelf.tsx": "sha256-…" }
+    }
+  }
+}
+```
+
+That's how `diff` and `update` know what you started from, so your edits survive an update. Don't edit it by hand; deleting it is safe (the CLI works the releases out from your files again).
 
 ## Registry index
 
@@ -176,5 +253,5 @@ registry 0.15.0 (matches installed @runek/core 0.15.0)
 - It reads the installed `node_modules/@runek/core`, else the version range in your `package.json`. With neither (a new project), it uses the latest release, and `add` installs the matching core.
 - With no exact snapshot it takes the newest older one in the same release line (`0.15.3` → `0.15.2`). Before 1.0 a minor can break, so it never crosses into another minor.
 - A component that only exists in a newer release fails with the fix: `--core latest` pulls from the newest release and upgrades `@runek/core` to match. Components you added earlier came from the old snapshot, so re-add them (`--overwrite`) if the new core breaks them.
-- Releases before 0.14.0 serve only components, not the prop schema or the agent skill, so `info`, `validate` and `skill` ask you to upgrade there.
+- **Old releases are retired.** The registry serves every patch of the newest release line and the newest patch of the five lines before it; `versions.json` lists the rest under `retired`. A project on a retired core gets "the registry for @runek/core 0.13.0 was retired", and `update --core latest` moves it forward.
 - A registry without `versions.json` (a local checkout, your own fork) is used as-is, so `--registry ./registry` behaves as before.

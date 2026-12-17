@@ -204,6 +204,7 @@ describe('runek mcp over stdio', () => {
       'preview_world',
       'read_docs',
       'project_status',
+      'outdated',
     ])
     expect(byId.get(3).result.structuredContent.title).toBe('Bench')
     expect(byId.get(4).result.resultType).toBe('complete')

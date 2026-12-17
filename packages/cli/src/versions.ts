@@ -10,6 +10,8 @@ export type VersionsIndex = {
   latest: string | null
   versions: string[]
   channels?: Record<string, string>
+  /** Releases no longer served (see `registry-snapshots.mjs`). */
+  retired?: string[]
 }
 
 export type CoreVersion = { version: string; source: 'installed' | 'package.json' }
@@ -17,6 +19,10 @@ export type CoreVersion = { version: string; source: 'installed' | 'package.json
 export type ResolvedRegistry = {
   /** Where to read this command's registry files. */
   base: string
+  /** The registry as configured: the snapshots live under it. */
+  root: string
+  /** Its `versions.json`; absent for a flat registry. */
+  index?: VersionsIndex
   /** The snapshot in use; absent for a flat registry. */
   version?: string
   /** The newest stable snapshot, for "available in a newer release" hints. */
@@ -133,7 +139,7 @@ export async function resolveRegistry(
   const index = await readOptionalJson<VersionsIndex>(base, 'versions.json')
   if (!index) {
     if (core) throw new Error(`--core needs a versioned registry; ${base} has no versions.json`)
-    return { base }
+    return { base, root: base }
   }
   const latest = index.latest ?? undefined
   const latestBase = latest ? joinBase(base, latest) : undefined
@@ -142,6 +148,12 @@ export async function resolveRegistry(
   const version = pickVersion(index, wanted)
   if (!version) {
     const newest = latest ? ` (newest: ${latest})` : ''
+    const retired = retiredFor(index, wanted)
+    if (retired) {
+      throw new Error(
+        `the registry for @runek/core ${retired} was retired${newest}. "runek update --core latest" upgrades your components and @runek/core together.`,
+      )
+    }
     throw new Error(
       core
         ? `no registry for "${core}"${newest}; available: ${index.versions.join(', ')}`
@@ -153,5 +165,20 @@ export async function resolveRegistry(
     : detected
       ? `matches ${detected.source === 'installed' ? 'installed' : "package.json's"} @runek/core ${detected.version}`
       : 'latest; no @runek/core in this project yet'
-  return { base: joinBase(base, version), version, latest, latestBase, reason, core: detected }
+  return {
+    base: joinBase(base, version),
+    root: base,
+    index,
+    version,
+    latest,
+    latestBase,
+    reason,
+    core: detected,
+  }
+}
+
+/** The retired release `wanted` would have used, if that's why nothing matches. */
+export function retiredFor(index: VersionsIndex, wanted: string): string | null {
+  if (!index.retired?.length) return null
+  return pickVersion({ latest: null, versions: index.retired }, wanted)
 }

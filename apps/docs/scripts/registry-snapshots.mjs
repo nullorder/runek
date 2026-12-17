@@ -42,11 +42,42 @@ export function compareDesc(a, b) {
   return 0
 }
 
+/** How many release lines (minors before 1.0, majors after) keep a served snapshot. */
+export const KEEP_LINES = 6
+
+const lineOf = (r) => (r.core[0] > 0 ? `${r.core[0]}` : `0.${r.core[1]}`)
+
 /**
- * The `versions.json` index: every snapshot newest first, the newest stable as `latest`,
- * and the newest prerelease per channel (`0.17.0-rc.1` → `rc`).
+ * Which releases to serve: every patch of the newest release line, the newest patch of each
+ * of the `keepLines - 1` lines before it, and prereleases newer than the newest stable
+ * release. The rest are retired: `versions.json` lists them so the CLI can say why a project
+ * on one has no registry.
  */
-export function versionsIndex(releases) {
+export function retain(releases, keepLines = KEEP_LINES) {
+  const sorted = [...releases].sort(compareDesc)
+  const stable = sorted.filter((r) => r.pre.length === 0)
+  const lines = [...new Set(stable.map(lineOf))].slice(0, keepLines)
+  const keep = new Set()
+  for (const [i, line] of lines.entries()) {
+    const patches = stable.filter((r) => lineOf(r) === line)
+    for (const r of i === 0 ? patches : patches.slice(0, 1)) keep.add(r)
+  }
+  const newestStable = stable[0]
+  for (const r of sorted) {
+    if (r.pre.length && (!newestStable || compareDesc(r, newestStable) < 0)) keep.add(r)
+  }
+  return {
+    served: sorted.filter((r) => keep.has(r)),
+    retired: sorted.filter((r) => !keep.has(r)),
+  }
+}
+
+/**
+ * The `versions.json` index: every served snapshot newest first, the newest stable as
+ * `latest`, the newest prerelease per channel (`0.17.0-rc.1` → `rc`), and the retired
+ * releases.
+ */
+export function versionsIndex(releases, retired = []) {
   const sorted = [...releases].sort(compareDesc)
   const latest = sorted.find((r) => r.pre.length === 0)?.version ?? null
   const channels = {}
@@ -58,6 +89,7 @@ export function versionsIndex(releases) {
     latest,
     versions: sorted.map((r) => r.version),
     ...(Object.keys(channels).length ? { channels } : {}),
+    ...(retired.length ? { retired: [...retired].sort(compareDesc).map((r) => r.version) } : {}),
   }
 }
 
