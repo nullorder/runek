@@ -25,6 +25,7 @@ const WORLD_KEYS: KeyInfo[] = [
   ['unit', '1', 'Meters per unit'],
   ['avatar', '"first"', 'Default camera: first, third, overhead'],
   ['controls', '{}', 'Key bindings: action → KeyboardEvent codes'],
+  ['touch', '{ "hand": "right" }', 'On-screen touch controls: true, false, or the stick hand'],
   ['fonts', '{}', 'Font URLs by role (display, body) and a fallback'],
   ['luminance', '{}', 'Glow levels: screen, sign, tube, lamp, flame (1 = face value)'],
   ['nodes', '[]', 'The placed components'],

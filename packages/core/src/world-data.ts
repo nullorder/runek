@@ -5,6 +5,7 @@ import type { WorldLuminance } from './luminance.ts'
 import type { WorldPalette } from './palette.ts'
 import { sub } from './rng.ts'
 import { isStreamSetting, STREAM_SETTING_HINT, type StreamSetting } from './stream-setting.ts'
+import type { WorldTouch } from './touch/store.ts'
 import type { AvatarView, Vec3, WorldFog } from './types.ts'
 
 export type JsonValue =
@@ -82,6 +83,9 @@ export interface WorldData {
   /** Input-binding overrides (action → `KeyboardEvent.code`s), merged over the
    *  defaults. Unknown action names become custom bindings components can read. */
   controls?: WorldControls
+  /** On-screen touch controls: `true` always, `false` never, `{ "hand": "left" }` for the stick
+   *  on the right. Unset, they appear once the screen is touched. */
+  touch?: WorldTouch
   /** Color-slot overrides applied to every component in the world. */
   palette?: Partial<WorldPalette>
   /** Fonts the world ships, by role (`display`, `body`). Text components draw from
@@ -172,7 +176,7 @@ function normalizeNode(node: WorldNode): WorldNode {
 /**
  * Serialize a world to pretty JSON text with a canonical, stable key order
  * (`$schema, version, meta, unit, gravity, ground, time, timezone, avatar, controls,
- * palette, fonts, luminance, fog, stream, nodes`; each node `type, id, anchor, props, children`). Stable
+ * touch, palette, fonts, luminance, fog, stream, nodes`; each node `type, id, anchor, props, children`). Stable
  * output means an unchanged node never churns the diff, so PR reviews show only
  * the real change.
  */
@@ -190,6 +194,7 @@ export function serializeWorld(data: WorldData): string {
   if (data.timezone !== undefined) out.timezone = data.timezone
   if (data.avatar !== undefined) out.avatar = data.avatar
   if (data.controls !== undefined) out.controls = data.controls
+  if (data.touch !== undefined) out.touch = data.touch
   if (data.palette !== undefined) out.palette = data.palette
   if (data.fonts !== undefined) out.fonts = data.fonts
   if (data.luminance !== undefined) out.luminance = data.luminance
@@ -227,6 +232,9 @@ export function parseWorld(json: string): WorldData {
   }
   if (data.avatar !== undefined && !['first', 'third', 'overhead'].includes(data.avatar)) {
     throw new Error('World "avatar" must be "first", "third", or "overhead"')
+  }
+  if (data.touch !== undefined && !isWorldTouch(data.touch)) {
+    throw new Error('World "touch" must be true, false, or { "hand": "left" | "right" }')
   }
   if (data.ground !== undefined && typeof data.ground !== 'number') {
     throw new Error('World "ground" must be a number')
@@ -317,4 +325,15 @@ export function assignNodeIds(data: WorldData): WorldData {
   const taken = new Set<string>()
   collectIds(data.nodes, taken)
   return { ...data, nodes: withIds(data.nodes, taken) }
+}
+
+/** A valid world `touch` setting. */
+export function isWorldTouch(value: unknown): value is WorldTouch {
+  if (typeof value === 'boolean') return true
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const keys = Object.keys(value)
+  const hand = (value as { hand?: unknown }).hand
+  return (
+    keys.every((k) => k === 'hand') && (hand === undefined || hand === 'left' || hand === 'right')
+  )
 }

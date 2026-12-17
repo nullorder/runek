@@ -4,6 +4,7 @@ import {
   keyLabel,
   useInteraction,
   useMaterial,
+  useTouchShown,
   useWorld,
   type Vec3,
   type WorldComponentProps,
@@ -34,9 +35,11 @@ export interface InteractionPromptProps {
 const INK = '#f6f1e7'
 
 /** The key-and-label rows over something you can act on: one row per action, its key cap showing
- *  the key the world binds to it (so a remap relabels it). Always faces the camera. */
+ *  the key the world binds to it (so a remap relabels it). Always faces the camera. While the touch
+ *  controls are up the caps are left out: each action has its own button there. */
 export function InteractionPrompt({ actions, position, size = 0.09 }: InteractionPromptProps) {
   const { unit, palette, controls } = useWorld()
+  const touch = useTouchShown()
   const capMaterial = useMaterial({ kind: 'basic', color: palette.accent, toneMapped: false })
   const s = size * unit
   const row = s * 2.3
@@ -47,6 +50,15 @@ export function InteractionPrompt({ actions, position, size = 0.09 }: Interactio
         const key = code ? keyLabel(code) : '?'
         const cap = Math.max(1, key.length * 0.62) * s + s * 0.9
         const y = (actions.length - 1 - i) * row
+        if (touch) {
+          return (
+            <group key={action.id} position={[0, y, 0]}>
+              <Sign variant="body" size={size} color={INK} outline={palette.metal}>
+                {action.label}
+              </Sign>
+            </group>
+          )
+        }
         return (
           <group key={action.id} position={[0, y, 0]}>
             <mesh material={capMaterial} position={[-cap / 2, 0, 0]} renderOrder={1}>

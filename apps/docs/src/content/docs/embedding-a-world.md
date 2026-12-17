@@ -90,6 +90,10 @@ Switch the keyboard off entirely while a modal is open:
 
 Keys held when input switches off are released, so none stay stuck down.
 
+## On a phone
+
+A world draws its own touch controls once the screen is touched: a stick under the left thumb, buttons under the right, and dragging anywhere else looks around (see [Touch controls](/docs/the-world-provider#touch-controls)). They live inside the world's box, so lay the world out at the size you want on a phone and they follow it. They stay inside the safe area of a notched screen, and `input={false}` puts them away with the keyboard. If your app draws its own controls, pass `touch={false}`.
+
 ## Pause when hidden
 
 A world in a tab nobody is looking at should cost nothing. `paused` stops the frame loop and physics: no rendering, no steps, no input.

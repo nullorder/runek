@@ -15,11 +15,16 @@ import {
   type PlayerMotion,
   PlayerMotionContext,
   type PlayerPin,
+  stickAngle,
   type TeleportOptions,
+  type TouchStick,
   useMaterial,
+  useTouchButton,
+  useTouchStick,
   useWorld,
   type Vec3,
   type WaterSample,
+  walkShare,
   waterAt,
 } from '@runek/core'
 import Ecctrl, { type CustomEcctrlRigidBody, useJoystickControls } from 'ecctrl'
@@ -386,14 +391,22 @@ const ecctrlStandsOn = (collider: RapierCollider) =>
 function SpeedLimit({
   body,
   limit,
+  stick,
   held,
 }: {
   body: RefObject<CustomEcctrlRigidBody | null>
   limit: RefObject<number | null>
+  /** The pace a light push on the touch stick asks for, or null. The slower of the two wins. */
+  stick: RefObject<number | null>
   held: RefObject<PlayerPin | null>
 }) {
   useFrame(() => {
-    const most = limit.current
+    const most =
+      limit.current === null
+        ? stick.current
+        : stick.current === null
+          ? limit.current
+          : Math.min(limit.current, stick.current)
     const rb = body.current?.group
     if (most === null || !rb || held.current) return
     const v = rb.linvel()
@@ -402,6 +415,64 @@ function SpeedLimit({
     const k = most / speed
     rb.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true)
   })
+  return null
+}
+
+/** The world's touch stick, handed to ecctrl as its own stick: ecctrl moves, turns and animates
+ *  the avatar for it as for a joystick, and swimming and climbing steer by it already. ecctrl
+ *  walks at full pace for any push, so a light push is slowed here (`pace`, applied by
+ *  `SpeedLimit`); running is left alone. Runs before ecctrl's own frame (children's come first). */
+function TouchMove({
+  stick,
+  pace,
+  motion,
+  walk,
+  swim,
+}: {
+  stick: TouchStick
+  pace: RefObject<number | null>
+  motion: RefObject<PlayerMotion>
+  walk: number
+  swim: number
+}) {
+  const pushing = useRef(false)
+  useFrame(() => {
+    const joystick = useJoystickControls.getState()
+    if (stick.amount > 0) {
+      joystick.setJoystick(stick.amount * STICK_REACH, stickAngle(stick), stick.run)
+      pushing.current = true
+      pace.current = stick.run ? null : (motion.current.swim ? swim : walk) * walkShare(stick)
+    } else if (pushing.current) {
+      joystick.resetJoystick()
+      pushing.current = false
+      pace.current = null
+    }
+  })
+  useEffect(
+    () => () => {
+      if (!pushing.current) return
+      useJoystickControls.getState().resetJoystick()
+      pace.current = null
+    },
+    [pace],
+  )
+  return null
+}
+
+/** ecctrl only asks whether its stick is pushed; any reach will do. */
+const STICK_REACH = 100
+
+/** The avatar's buttons on the touch controls: jump, the view switch (where the world binds one),
+ *  and dive while swimming. */
+function TouchButtons({ motion, swim }: { motion: RefObject<PlayerMotion>; swim: boolean }) {
+  useTouchButton('jump', { label: 'Jump', icon: 'jump' })
+  useTouchButton('view', { label: 'Switch view', icon: 'view', slot: 'corner' })
+  const [swimming, setSwimming] = useState(false)
+  useFrame(() => {
+    const now = Boolean(motion.current.swim)
+    if (now !== swimming) setSwimming(now)
+  })
+  useTouchButton('dive', { label: 'Dive', icon: 'dive', order: 1 }, swim && swimming)
   return null
 }
 
@@ -1285,6 +1356,8 @@ export function Player({
   const holding = useRef(false)
   const exit = useRef<Vec3 | null>(null)
   const speedLimit = useRef<number | null>(null)
+  const touchPace = useRef<number | null>(null)
+  const touchStick = useTouchStick()
 
   const capsuleRadius = Math.min(Math.max(radius, 0.05), height / 2)
   const halfHeight = Math.max(height / 2 - capsuleRadius, 0.01)
@@ -1532,7 +1605,17 @@ export function Player({
       <Wake body={body} held={pin} shape={swimShape} seed={seed} />
       {/* Not while the avatar is held: a seat low in a hull is under the sea's level, and dry. */}
       {underwater && !pinned && <Underwater />}
-      <SpeedLimit body={body} limit={speedLimit} held={pin} />
+      {touchStick && (
+        <TouchMove
+          stick={touchStick}
+          pace={touchPace}
+          motion={motion}
+          walk={speed}
+          swim={Math.min(swimSpeed, speed)}
+        />
+      )}
+      <TouchButtons motion={motion} swim={swim} />
+      <SpeedLimit body={body} limit={speedLimit} stick={touchPace} held={pin} />
     </Ecctrl>
   )
 }

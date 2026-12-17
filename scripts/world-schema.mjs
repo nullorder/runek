@@ -160,6 +160,18 @@ export function worldSchema(components) {
         description: 'Input remap: action to KeyboardEvent.code values.',
         additionalProperties: { type: 'array', items: { type: 'string' } },
       },
+      touch: {
+        description:
+          'On-screen touch controls: true always, false never, { hand } for the side the stick is on. Unset, they appear once the screen is touched.',
+        oneOf: [
+          { type: 'boolean' },
+          {
+            type: 'object',
+            properties: { hand: { enum: ['left', 'right'] } },
+            additionalProperties: false,
+          },
+        ],
+      },
       palette: {
         type: 'object',
         description: 'Color-slot overrides for every component.',

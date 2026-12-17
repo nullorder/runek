@@ -20,6 +20,7 @@ export interface WorldRendererProps
     | 'timezone'
     | 'avatar'
     | 'controls'
+    | 'touch'
   > {
   data: WorldData
   registry: ComponentRegistry
@@ -61,6 +62,7 @@ export function WorldRenderer({
         timezone={data.timezone}
         avatar={data.avatar}
         controls={data.controls}
+        touch={data.touch}
         {...worldProps}
       >
         <GroundContext.Provider value={ground}>

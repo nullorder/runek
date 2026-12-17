@@ -3,6 +3,7 @@ import { DEFAULT_LUMINANCE } from './luminance.ts'
 import { DEFAULT_PALETTE } from './palette.ts'
 import { describeType, isCodeOnly, matches, type SchemaMap } from './prop-schema.ts'
 import { isStreamSetting, STREAM_SETTING_HINT } from './stream-setting.ts'
+import { isWorldTouch } from './world-data.ts'
 
 export type JsonPath = (string | number)[]
 
@@ -25,6 +26,7 @@ const WORLD_KEYS = [
   'timezone',
   'avatar',
   'controls',
+  'touch',
   'palette',
   'fonts',
   'luminance',
@@ -118,6 +120,13 @@ export function validateWorld(
     issues.push({
       path: ['avatar'],
       message: 'Avatar is "first", "third" or "overhead".',
+      severity: 'error',
+    })
+  }
+  if (data.touch !== undefined && !isWorldTouch(data.touch)) {
+    issues.push({
+      path: ['touch'],
+      message: 'Touch is true, false, or { "hand": "left" } (or "right").',
       severity: 'error',
     })
   }
