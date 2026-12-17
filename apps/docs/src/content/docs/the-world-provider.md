@@ -286,6 +286,7 @@ import { Zone } from '@runek/core'
 - `outside` is everything not in a zone, and is never hidden. Keep a building's shell (what you see from the street) outside its zone and the furnishings inside, or the building vanishes from the skyline while you're elsewhere.
 - A hidden zone isn't drawn, casts no shadow, and its lamps get none of the world's lights, so the room you stand in keeps them. It stays mounted, colliders included, and its batches are kept, so walking back in shows it in the same frame. Components inside skip their per-frame work through `useZoneAwake()`.
 - Leave `box` out and the zone takes the box of what's inside it once things settle.
+- Zones don't split static batches. A batch takes parts from any zones in its cell and draws only the stretches whose zone is in sight, neighbouring zones as one draw, so a zone per room costs no more draw calls than the same rooms left unzoned, however few pieces each holds.
 
 The library on this site is two zones: the reading room, and the inside of the gallery hall. Facing away from the doorway, the hall's few thousand parts and its dozen lamps cost nothing.
 

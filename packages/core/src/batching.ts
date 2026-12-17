@@ -1,4 +1,5 @@
 import {
+  Box3,
   BufferAttribute,
   BufferGeometry,
   type Group,
@@ -7,6 +8,7 @@ import {
   type Matrix4,
   Mesh,
   type Object3D,
+  type Sphere,
   Vector3,
 } from 'three'
 import { isSharedMaterial } from './material'
@@ -69,20 +71,21 @@ export function cellOf(mesh: Mesh, size: number): string {
   return `${Math.floor(center.x / size)},${Math.floor(center.y / size + 0.5)},${Math.floor(center.z / size)}`
 }
 
-/** What a mesh is batched with: same material, shadow flags, attribute layout, zone and cell. */
-export function batchKey(mesh: Mesh, cellSize: number, zone: string = OUTSIDE): string {
+/** What a mesh is batched with: same material, shadow flags, attribute layout and cell. Zones
+ *  don't split batches: a batch draws only the parts of it whose zone is in sight. */
+export function batchKey(mesh: Mesh, cellSize: number): string {
   return [
     (mesh.material as Material).uuid,
     mesh.castShadow ? 1 : 0,
     mesh.receiveShadow ? 1 : 0,
     attributeSignature(mesh.geometry),
-    zone,
     cellOf(mesh, cellSize),
   ].join('|')
 }
 
 const p = new Vector3()
 const normalMatrix = new Matrix3()
+const memberBox = new Box3()
 
 /**
  * One world-space geometry from same-shaped meshes: positions and normals are carried through
@@ -166,10 +169,21 @@ interface Track {
   zone: string
 }
 
+/** One zone's stretch of a batch's index buffer. */
+interface Segment {
+  zone: string
+  start: number
+  count: number
+  /** World-space bounds of the zone's parts. */
+  box: Box3
+}
+
 interface Batch {
+  /** Grouped by zone, in the order zones were first met, so each zone's parts are one stretch. */
   members: Mesh[]
   mesh: Mesh | null
-  zone: string
+  segments: Segment[]
+  zones: Set<string>
 }
 
 const positionVersion = (g: BufferGeometry) =>
@@ -191,6 +205,9 @@ export class StaticBatcher {
   private readonly hidden = new Set<string>()
   /** Zones whose meshes all held still through the last scan: once hidden, they aren't walked. */
   private readonly settled = new Set<string>()
+  /** Zones in the order the scene first showed them, which keeps neighbours next to each other
+   *  in a batch, so the zones in sight tend to draw as one stretch. */
+  private readonly zoneOrder = new Map<string, number>([[OUTSIDE, 0]])
 
   constructor(
     root: Group,
@@ -235,6 +252,7 @@ export class StaticBatcher {
       if (own !== undefined) {
         zone = own
         walked.add(own)
+        if (!this.zoneOrder.has(own)) this.zoneOrder.set(own, this.zoneOrder.size)
       }
       if (isBatchable(o)) {
         seen.add(o)
@@ -250,42 +268,41 @@ export class StaticBatcher {
       this.reveal(mesh, track)
       this.tracks.delete(mesh)
     }
+    // A hidden zone left unwalked keeps what it had: its settled meshes stay in their batches.
+    for (const [mesh, t] of this.tracks) {
+      if (this.hidden.has(t.zone) && !walked.has(t.zone) && batchable(t)) ready.push(mesh)
+    }
 
     const groups = new Map<string, Mesh[]>()
     for (const mesh of ready) {
-      const key = batchKey(mesh, this.cellSize, this.tracks.get(mesh)?.zone)
+      const key = batchKey(mesh, this.cellSize)
       const list = groups.get(key)
       if (list) list.push(mesh)
       else groups.set(key, [mesh])
     }
 
     for (const [key, batch] of this.batches) {
-      if (this.hidden.has(batch.zone) && !walked.has(batch.zone)) continue
       const next = groups.get(key)
       if (next && sameMembers(batch.members, next)) {
         groups.delete(key)
         continue
       }
-      unsettled.add(batch.zone)
       this.drop(key, batch)
     }
-    for (const [key, members] of groups) {
-      const zone = this.tracks.get(members[0])?.zone
-      unsettled.add(zone ?? OUTSIDE)
-      this.build(key, members, zone)
-    }
+    for (const [key, members] of groups) this.build(key, members)
     for (const zone of walked) {
       if (unsettled.has(zone)) this.settled.delete(zone)
       else this.settled.add(zone)
     }
   }
 
-  /** Show or hide a zone's batches, as the zone itself is shown or hidden. */
+  /** Show or hide a zone's parts of every batch, as the zone itself is shown or hidden. */
   setZoneVisible(zone: string, visible: boolean) {
+    if (visible === !this.hidden.has(zone)) return
     if (visible) this.hidden.delete(zone)
     else this.hidden.add(zone)
     for (const batch of this.batches.values()) {
-      if (batch.mesh && batch.zone === zone) batch.mesh.visible = visible
+      if (batch.zones.has(zone)) this.drawSegments(batch)
     }
   }
 
@@ -335,30 +352,80 @@ export class StaticBatcher {
       return false
     }
     t.stable++
-    return t.stable >= SETTLE_SCANS && t.moves < DEMOTE_AFTER
+    return batchable(t)
   }
 
-  private build(key: string, members: Mesh[], zone: string = OUTSIDE) {
-    const batch: Batch = { members, mesh: null, zone }
+  private build(key: string, members: Mesh[]) {
+    const zoneOf = (m: Mesh) => this.tracks.get(m)?.zone ?? OUTSIDE
+    const rank = (m: Mesh) => this.zoneOrder.get(zoneOf(m)) ?? 0
+    const sorted = [...members].sort((a, b) => rank(a) - rank(b))
+    const batch: Batch = { members: sorted, mesh: null, segments: [], zones: new Set() }
     this.batches.set(key, batch)
-    if (members.length < 2) return
-    const first = members[0]
-    const mesh = new Mesh(mergeInWorld(members), first.material)
+    if (sorted.length < 2) return
+
+    let start = 0
+    for (const m of sorted) {
+      const g = m.geometry
+      const count = g.index ? g.index.count : g.attributes.position.count
+      const zone = zoneOf(m)
+      if (!g.boundingBox) g.computeBoundingBox()
+      const bounds = memberBox.copy(g.boundingBox as Box3).applyMatrix4(m.matrixWorld)
+      const last = batch.segments.at(-1)
+      if (last?.zone === zone) {
+        last.count += count
+        last.box.union(bounds)
+      } else batch.segments.push({ zone, start, count, box: bounds.clone() })
+      batch.zones.add(zone)
+      start += count
+    }
+
+    const first = sorted[0]
+    // A material list, so the batch can draw several stretches of its buffer (one per run of
+    // zones in sight) with the one material.
+    const mesh = new Mesh(mergeInWorld(sorted), [first.material as Material])
     mesh.name = `runek:batch:${key.split('|').pop()}`
     mesh.castShadow = first.castShadow
     mesh.receiveShadow = first.receiveShadow
     mesh.matrixAutoUpdate = false
     mesh.userData.runekBatch = true
-    mesh.visible = !this.hidden.has(zone)
     batch.mesh = mesh
+    this.drawSegments(batch)
     this.root.add(mesh)
-    for (const m of members) {
+    for (const m of sorted) {
       const t = this.tracks.get(m)
       if (t && t.layers === null) {
         t.layers = m.layers.mask
         m.layers.set(BATCHED_LAYER)
       }
     }
+  }
+
+  /** Draw the stretches of zones in sight, adjacent ones as one draw; nothing when none are. The
+   *  bounds shrink to what's drawn, so the camera and the sun's shadow cull the batch as tightly
+   *  as they would the zones on their own. */
+  private drawSegments(batch: Batch) {
+    const mesh = batch.mesh
+    if (!mesh) return
+    const g = mesh.geometry
+    g.clearGroups()
+    // `mergeInWorld` computed both bounds; they're narrowed here.
+    const box = (g.boundingBox as Box3).makeEmpty()
+    let start = 0
+    let end = -1
+    for (const s of batch.segments) {
+      if (this.hidden.has(s.zone)) continue
+      box.union(s.box)
+      if (s.start === end) {
+        end += s.count
+        continue
+      }
+      if (end >= 0) g.addGroup(start, end - start, 0)
+      start = s.start
+      end = s.start + s.count
+    }
+    if (end >= 0) g.addGroup(start, end - start, 0)
+    mesh.visible = g.groups.length > 0
+    if (mesh.visible) box.getBoundingSphere(g.boundingSphere as Sphere)
   }
 
   private drop(key: string, batch: Batch) {
@@ -379,6 +446,9 @@ export class StaticBatcher {
     track.layers = null
   }
 }
+
+/** Held still long enough to batch, and not demoted for moving. */
+const batchable = (t: Track) => t.stable >= SETTLE_SCANS && t.moves < DEMOTE_AFTER
 
 function sameMembers(a: Mesh[], b: Mesh[]) {
   if (a.length !== b.length) return false

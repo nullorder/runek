@@ -154,7 +154,7 @@ function NodeBody({
   custom: string[]
   children: React.ReactNode
 }) {
-  if (node.type === 'Group') return <>{children}</>
+  if (node.type === 'Group' || node.type === 'Zone') return <>{children}</>
   if (node.type === 'Player') return <PlayerMarker />
   const entry = registry[node.type]
   if (!entry) return <Placeholder type={node.type} custom={custom.includes(node.type)} />

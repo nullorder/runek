@@ -166,7 +166,7 @@ function complete(context: CompletionContext): CompletionResult | null {
     if (key === 'type' && nodePath && nodePath.length === path.length - 1) {
       return {
         from,
-        options: [...COMPONENT_NAMES, 'Group'].map((n) => ({
+        options: [...COMPONENT_NAMES, 'Group', 'Zone'].map((n) => ({
           label: `"${n}"`,
           type: 'class',
           detail: SCHEMA[n]?.category,

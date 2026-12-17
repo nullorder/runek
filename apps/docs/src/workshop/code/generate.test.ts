@@ -61,6 +61,29 @@ describe('generateApp', () => {
     compiles(code)
   })
 
+  it('JSX style writes zones and the world detail setting', () => {
+    const zoned: WorldData = {
+      version: 1,
+      lod: 0.8,
+      nodes: [
+        {
+          type: 'Zone',
+          id: 'z',
+          props: { id: 'shop', portals: [{ to: 'outside', at: [0, 1, 2], size: [1, 2] }] },
+          children: [{ type: 'Bookshelf', id: 'b', props: { fill: 0.5 } }],
+        },
+      ],
+    }
+    const code = generateApp(zoned, 'jsx')
+    expect(code).toContain("import { World, Zone } from '@runek/core'")
+    expect(code).toContain('<World lod={0.8}>')
+    expect(code).toContain(
+      '<Zone id="shop" portals={[{ to: "outside", at: [0, 1, 2], size: [1, 2] }]}>',
+    )
+    expect(installCommands(zoned)[1]).toBe('npx @runek/cli add bookshelf')
+    compiles(code)
+  })
+
   it('formats literals compactly', () => {
     expect(literal({ a: [1, 2], 'b-c': 'x' })).toBe('{ a: [1, 2], "b-c": "x" }')
   })

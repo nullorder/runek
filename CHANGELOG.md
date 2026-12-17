@@ -41,22 +41,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dependencies. Add it with
   `claude mcp add runek --scope project -- npx -y @runek/cli mcp`; see the
   new MCP server docs page.
-- Zones: wrap a room in `<Zone>` (or a `"Zone"` node in a world file) with
-  its openings as portals, and the world stops drawing it while you can't
-  see into it. Through each portal in view the next room shows, two portals
-  deep; anything else is hidden, casts no shadow, and lends its lamps none of
-  the world's lights, so the room you stand in keeps them. A hidden room stays
+- Zones: wrap a room in `<Zone>` (or a `"Zone"` node in a world file) with its
+  openings as portals, and the world stops drawing it while you can't see into
+  it. Through each portal in view the next room shows, two portals deep;
+  anything else is hidden, casts no shadow, and lends its lamps none of the
+  world's lights, so the room you stand in keeps them. A hidden room stays
   loaded, colliders and all, and shows again the frame its doorway comes into
-  view. Portals face a heading, or `"up"` for an open roof. `<World zones>`
-  turns it off; the workshop hides zones only while you walk the world. In
-  the library, facing away from the gallery's doorway now takes a fifth of
-  the draw calls it did, and a quarter of the shadow draws.
+  view. Static batches still merge parts across zones, drawing only those in
+  sight, so a zone per room costs no extra draw calls. Portals face a heading,
+  or `"up"` for an open roof. `<World zones>` turns it off; the workshop hides
+  zones only while you walk the world, and shows, lists and exports them while
+  you build. In the library, facing away from the gallery's doorway now takes
+  a fifth of the draw calls it did, and a quarter of the shadow draws.
 - `useLod(ref, Component.lod)`: detail tiers by distance for any component,
   not only streamed `build`s, and `useZoneAwake()` for per-frame work that
   can rest while its room is out of sight. `Person`, its routes and `Crowd`
   stop moving while unseen and pick up where the clock says.
 - A world-level `lod` setting (`1`, or `{ "scale", "budget" }`, also
-  `<World lod>`) scales every detail distance, streamed or not.
+  `<World lod>`) scales every detail distance, streamed or not. The
+  workshop's Export as TSX keeps it, and the world's `touch`.
 
 ### Changed
 
