@@ -5609,7 +5609,7 @@
           "items": {
             "$ref": "#/$defs/Interactable.InteractionAction"
           },
-          "description": "What the player can do here. Each names a world `controls` action for its key, so declare\nit in the world (`controls: { use: ['KeyE'] }`).",
+          "description": "What the player can do here. Each is pressed with a world `controls` action: `interact` (E)\nunless it names another (declare that one in the world: `controls: { read: ['KeyR'] }`).",
           "default": []
         },
         "radius": {
@@ -5621,6 +5621,24 @@
           "type": "number",
           "description": "Height of the prompt above the origin, in units.",
           "default": 1.4
+        },
+        "dialogue": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/Interactable.Interactable.dialogue"
+              }
+            ]
+          },
+          "description": "Lines it says when talked to (a signpost, a terminal): as `Person`'s `dialogue`, shown in the\nworld's panel, with a Talk action on `interact`."
+        },
+        "speaker": {
+          "type": "string",
+          "description": "The speaker's name in the panel."
         },
         "position": {
           "type": "array",
@@ -5686,13 +5704,62 @@
         },
         "control": {
           "type": "string",
-          "description": "The world `controls` action that triggers it (declare `talk: ['KeyT']` in the world's\n`controls`). The prompt shows the key bound to it, so a remap relabels it."
+          "description": "The world `controls` action that triggers it. Default `interact` (E); name your own and\ndeclare it in the world's `controls` (`talk: ['KeyT']`). The prompt shows the key bound to\nit, so a remap relabels it."
         }
       },
       "required": [
         "id",
-        "label",
-        "control"
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "Interactable.Interactable.dialogue": {
+      "type": "object",
+      "properties": {
+        "say": {
+          "type": "string",
+          "description": "The words."
+        },
+        "id": {
+          "type": "string",
+          "description": "A name for this line, for an answer's `goto`."
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Interactable.DialogueChoice"
+          },
+          "description": "Answers to pick from; the conversation waits until one is picked."
+        },
+        "goto": {
+          "type": "string",
+          "description": "Where to go after this line (one without answers): a line's `id`, or `\"end\"`. Unset: the\nnext line."
+        }
+      },
+      "required": [
+        "say"
+      ],
+      "additionalProperties": false
+    },
+    "Interactable.DialogueChoice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Reported to `onSelect` when picked."
+        },
+        "label": {
+          "type": "string",
+          "description": "What the player says, shown on the button."
+        },
+        "goto": {
+          "type": "string",
+          "description": "The `id` of the line to go to, or `\"end\"`. Unset: the line after this one."
+        }
+      },
+      "required": [
+        "id",
+        "label"
       ],
       "additionalProperties": false
     },
@@ -7770,8 +7837,22 @@
         },
         "actionRadius": {
           "type": "number",
-          "description": "How close the avatar must come for `actions`, in units.",
+          "description": "How close the avatar must come for `actions` and Talk, in units.",
           "default": 2
+        },
+        "dialogue": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/Person.Person.dialogue"
+              }
+            ]
+          },
+          "description": "What the figure says when talked to: lines in order, each the words alone or\n`{ say, id, choices }` (answers to pick from; an answer's `goto` jumps to a line's `id`, or\n`\"end\"`). Near it, a Talk action joins the prompt, on the world's `interact` key (E); the\nconversation shows in the world's panel, and the figure stops and faces the avatar until it\nends. Walking away closes it; talking again picks up where it was, or starts over once\nfinished."
         },
         "collider": {
           "type": "boolean",
@@ -8172,13 +8253,62 @@
         },
         "control": {
           "type": "string",
-          "description": "The world `controls` action that triggers it (declare `talk: ['KeyT']` in the world's\n`controls`). The prompt shows the key bound to it, so a remap relabels it."
+          "description": "The world `controls` action that triggers it. Default `interact` (E); name your own and\ndeclare it in the world's `controls` (`talk: ['KeyT']`). The prompt shows the key bound to\nit, so a remap relabels it."
         }
       },
       "required": [
         "id",
-        "label",
-        "control"
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "Person.Person.dialogue": {
+      "type": "object",
+      "properties": {
+        "say": {
+          "type": "string",
+          "description": "The words."
+        },
+        "id": {
+          "type": "string",
+          "description": "A name for this line, for an answer's `goto`."
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Person.DialogueChoice"
+          },
+          "description": "Answers to pick from; the conversation waits until one is picked."
+        },
+        "goto": {
+          "type": "string",
+          "description": "Where to go after this line (one without answers): a line's `id`, or `\"end\"`. Unset: the\nnext line."
+        }
+      },
+      "required": [
+        "say"
+      ],
+      "additionalProperties": false
+    },
+    "Person.DialogueChoice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Reported to `onSelect` when picked."
+        },
+        "label": {
+          "type": "string",
+          "description": "What the player says, shown on the button."
+        },
+        "goto": {
+          "type": "string",
+          "description": "The `id` of the line to go to, or `\"end\"`. Unset: the line after this one."
+        }
+      },
+      "required": [
+        "id",
+        "label"
       ],
       "additionalProperties": false
     },

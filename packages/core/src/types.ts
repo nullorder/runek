@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import type { Object3D } from 'three'
+import type { DialogueHub } from './dialogue/store'
 import type { WorldFonts } from './font'
 import type { WorldControls } from './keyboard'
 import type { LadderBody } from './ladder'
@@ -216,6 +217,9 @@ export interface WorldContextValue {
   /** Touch input: the on-screen stick and the buttons components ask for (`useTouchStick`,
    *  `useTouchButton`). Absent under a hand-rolled provider. */
   touch?: TouchInput
+  /** The world's one open conversation (`useDialogue`), which the panel and `useConversation`
+   *  read. Absent under a hand-rolled provider. */
+  dialogue?: DialogueHub
   /** The world's wall clock, in epoch milliseconds: `<World now>`, or `Date.now`. Read it for
    *  anything that moves or tells time by the wall clock (routes, trips, live day/night, clock
    *  hands), so viewers whose own clocks disagree still see the same world. Stable across

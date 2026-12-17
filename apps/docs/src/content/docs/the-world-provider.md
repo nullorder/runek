@@ -38,6 +38,8 @@ import { Player } from './runek/Player'
 | `controls` | `Record<string, string[]>` | built-in | Remap input bindings (action → key codes); serializable. |
 | `fog` | `{ color, near, far }` | off | Linear distance fog; pair the color with the sky's horizon. |
 | `input` | `boolean` | `true` | Read the keyboard. Set `false` to ignore it, e.g. while a modal is open. |
+| `dialogue` | `boolean` | `true` | Draw the conversation panel for figures with `dialogue`. `false` to draw your own (see [Conversations](#conversations)). |
+| `onConversation` | `(c: Conversation \| null) => void` | none | The open conversation, on each line, and `null` when it closes. |
 | `touch` | `boolean \| { hand }` | shown on touch | On-screen controls for phones and tablets. Unset, they appear once the screen is touched; `false` never, `true` always; `{ hand: 'left' }` mirrors them. See [Touch controls](#touch-controls). |
 | `paused` | `boolean` | `false` | Stop rendering and physics until set back to `false`. |
 | `lightBudget` | `number \| { point, spot }` | `{ point: 6, spot: 2 }` | Real lights the world lends to its lamps (`useLight` emitters), each frame to the ones that matter most to the view. Under `WebGPURenderer` every point lamp gets its own light, up to `point` (default 1024). |
@@ -54,7 +56,8 @@ import { Player } from './runek/Player'
 Input bindings are a world setting, not a hardcode. The defaults move with
 WASD and steer the camera with the arrow keys (Left/Right turn, Up/Down look
 — in first *and* third person, composing with mouse-drag). Space jumps, Shift
-runs, and C, held, swims down under water (the `dive` action). Override any
+runs, C, held, swims down under water (the `dive` action), and E interacts: it
+answers interaction prompts and talks to people (the `interact` action). Override any
 subset; the rest keep their defaults:
 
 ```tsx
@@ -97,6 +100,37 @@ function Torch() {
 ```
 
 `useTouchShown()` says whether the controls are up (an `Interactable` prompt drops its key caps then), and `useTouchStick()` gives the stick itself for anything else that moves with it. They take `input={false}` and `paused` like the keyboard: nothing shows and nothing stays pressed.
+
+## Conversations
+
+Give a `Person` (or an `Interactable`) `dialogue` and it can be talked to. Near it, its prompt offers **Talk** on `interact` (E). The conversation shows in a panel at the bottom of the world, in the world's `body` font, with the speaker's `label` over it in the palette's `accent`:
+
+```json
+{
+  "type": "Person",
+  "props": {
+    "label": "Mara",
+    "dialogue": [
+      "Oh, a visitor.",
+      {
+        "id": "ask",
+        "say": "Here for the map?",
+        "choices": [
+          { "id": "map", "label": "I'm here for the map.", "goto": "map" },
+          { "id": "bye", "label": "Just looking.", "goto": "end" }
+        ]
+      },
+      { "id": "map", "say": "Third shelf from the window.", "goto": "ask" }
+    ]
+  }
+}
+```
+
+- Lines play in order: E, a click or a tap goes on. A line with `choices` waits for an answer, picked with the number keys or a click. An answer's `goto` jumps to a line's `id`, or `"end"`; so does a plain line's, after it's been read. With no `goto`, the next line follows.
+- The figure stops and turns to face you while you talk, with a "…" over its head, and walks on afterwards, catching up with its route.
+- Walk away (past one and a half times its `actionRadius`) or press Escape and the conversation closes. Talk again and it picks up where it was; once it has reached its end, it starts over.
+- One conversation is open at a time: while it is, nobody else's prompt shows.
+- `onSelect(choiceId)` hears each answer, and `onDialogue` every step (`open`, `line`, `choice`, `close` with its reason). `runek validate` catches a `goto` that names no line.
 
 ## Sharing the page
 

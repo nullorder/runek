@@ -40,6 +40,26 @@ export type { GitHubSource } from './contribute'
 export { editFileUrl, forkUrl, parseGitHubSource } from './contribute'
 export type { CodeRanges } from './coverage'
 export { DEFAULT_FONT_COVERAGE, missingGlyphs, readCoverage } from './coverage'
+export type { DialoguePanelProps } from './dialogue/DialoguePanel'
+export { DialoguePanel, readableAccent } from './dialogue/DialoguePanel'
+export type {
+  DialogueChoice,
+  DialogueCloseReason,
+  DialogueEvent,
+  DialogueIssue,
+  DialogueLine,
+  DialogueState,
+} from './dialogue/state'
+export { checkDialogue, chooseLine, lineAt, nextLine, resolveGoto } from './dialogue/state'
+export type { Conversation } from './dialogue/store'
+export { DialogueHub } from './dialogue/store'
+export type { DialogueBinding, DialogueOptions } from './dialogue/useDialogue'
+export {
+  DIALOGUE_LEASH,
+  TALK_ACTION,
+  useConversation,
+  useDialogue,
+} from './dialogue/useDialogue'
 export type { FontRole, WorldFonts } from './font'
 export { DEFAULT_FONT, DEFAULT_FONTS, FONT_ROLES, fontCoverage, pickFace } from './font'
 export type {
@@ -68,7 +88,14 @@ export { isEditableTarget } from './input'
 export type { InstanceHandle } from './instancing'
 export { PartInstancer } from './instancing'
 export type { InteractionAction, InteractionOptions } from './interaction'
-export { DEFAULT_REACH, isNearest, useInteraction, useReach } from './interaction'
+export {
+  controlOf,
+  DEFAULT_INTERACT,
+  DEFAULT_REACH,
+  isNearest,
+  useInteraction,
+  useReach,
+} from './interaction'
 export type { WorldControls } from './keyboard'
 export {
   controlsToMap,

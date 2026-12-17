@@ -10,10 +10,17 @@ export interface InteractionAction {
   id: string
   /** Shown in the prompt, e.g. `Talk`. */
   label: string
-  /** The world `controls` action that triggers it (declare `talk: ['KeyT']` in the world's
-   *  `controls`). The prompt shows the key bound to it, so a remap relabels it. */
-  control: string
+  /** The world `controls` action that triggers it. Default `interact` (E); name your own and
+   *  declare it in the world's `controls` (`talk: ['KeyT']`). The prompt shows the key bound to
+   *  it, so a remap relabels it. */
+  control?: string
 }
+
+/** The action an interaction presses when it names none. */
+export const DEFAULT_INTERACT = 'interact'
+
+/** The world `controls` action `action` is pressed with. */
+export const controlOf = (action: InteractionAction): string => action.control ?? DEFAULT_INTERACT
 
 export interface InteractionOptions {
   actions: InteractionAction[]
@@ -22,6 +29,9 @@ export interface InteractionOptions {
   onAction?: (id: string) => void
   /** Default true. */
   enabled?: boolean
+  /** Who this is to the world's dialogue: while a conversation that isn't this one's is open,
+   *  it offers nothing and takes no keys. `useDialogue` passes its own; default, this hook's. */
+  owner?: object
 }
 
 /** How far above or below the avatar's eye a thing can be and still be in reach, in meters: a
@@ -51,10 +61,11 @@ export function isNearest(self: Interactor, all: Iterable<Interactor>): boolean 
  */
 export function useInteraction(
   anchor: RefObject<Object3D | null>,
-  { actions, radius = 2, onAction, enabled = true }: InteractionOptions,
+  { actions, radius = 2, onAction, enabled = true, owner }: InteractionOptions,
 ): boolean {
-  const { unit, player, interactions, keyboard, controls, touch } = useWorld()
+  const { unit, player, interactions, keyboard, controls, touch, dialogue } = useWorld()
   const self = useMemo<Interactor>(() => ({ distance: Number.POSITIVE_INFINITY }), [])
+  const who = owner ?? self
   const [focused, setFocused] = useState(false)
   const v = useMemo(() => ({ at: new Vector3(), from: new Vector3() }), [])
   const live = enabled && actions.length > 0
@@ -77,7 +88,8 @@ export function useInteraction(
     if (avatar) avatar.getWorldPosition(v.from)
     else v.from.copy(camera.position)
     const d = Math.hypot(v.at.x - v.from.x, v.at.z - v.from.z)
-    const near = d <= radius * unit && Math.abs(v.at.y - v.from.y) <= REACH_Y * unit
+    const near =
+      d <= radius * unit && Math.abs(v.at.y - v.from.y) <= REACH_Y * unit && !dialogue?.busy(who)
     self.distance = near ? d : Number.POSITIVE_INFINITY
     const next = isNearest(self, interactions ?? [self])
     if (next !== focused) setFocused(next)
@@ -85,7 +97,7 @@ export function useInteraction(
 
   // While focused, each action is a button on the touch controls; it presses the action's key, so
   // it arrives below like any other press.
-  const offered = actions.map((a) => `${a.control}\u0000${a.label}`).join('\u0001')
+  const offered = actions.map((a) => `${controlOf(a)}\u0000${a.label}`).join('\u0001')
   useEffect(() => {
     if (!touch || !focused || !live || !offered) return
     const removes = offered.split('\u0001').map((entry) => {
@@ -108,9 +120,9 @@ export function useInteraction(
       if (down.has(code)) return
       down.add(code)
       // Decided at the press from last frame's distances, so exactly one candidate wins it.
-      if (!isNearest(self, interactions ?? [self])) return
+      if (dialogue?.busy(who) || !isNearest(self, interactions ?? [self])) return
       const { actions, onAction } = latest.current
-      const action = actions.find((a) => controls[a.control]?.includes(code))
+      const action = actions.find((a) => controls[controlOf(a)]?.includes(code))
       if (action) onAction?.(action.id)
     }
     const onUp = (event: Event) => down.delete((event as KeyboardEvent).code)
@@ -120,7 +132,7 @@ export function useInteraction(
       keyboard.removeEventListener('keydown', onDown)
       keyboard.removeEventListener('keyup', onUp)
     }
-  }, [keyboard, live, self, interactions, controls])
+  }, [keyboard, live, self, interactions, controls, dialogue, who])
 
   return focused && live
 }

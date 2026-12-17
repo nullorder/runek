@@ -4205,7 +4205,7 @@
   "Interactable": {
     "kind": "component",
     "seeded": false,
-    "doc": "Wrap anything to make it something the player can act on: walk within `radius` and a prompt\nappears over it (`E Use`), press the key and `onAction` gets the action's `id`. Of everything\nin range only the nearest shows its prompt and takes the key, and keys already yield to text\nfields on the page. The actions are plain JSON, so a world file can declare them; the callback\nis the host's. No geometry or colliders of its own.\n\n```tsx\n<World controls={{ use: ['KeyE'] }}>\n  <Interactable actions={[{ id: 'sit', label: 'Sit', control: 'use' }]} onAction={sitDown}>\n    <Chair />\n  </Interactable>\n</World>\n```",
+    "doc": "Wrap anything to make it something the player can act on: walk within `radius` and a prompt\nappears over it (`E Use`), press the key and `onAction` gets the action's `id`. Of everything\nin range only the nearest shows its prompt and takes the key, and keys already yield to text\nfields on the page. The actions are plain JSON, so a world file can declare them; the callback\nis the host's. No geometry or colliders of its own.\n\n```tsx\n<Interactable actions={[{ id: 'sit', label: 'Sit' }]} onAction={sitDown}>\n  <Chair />\n</Interactable>\n```",
     "props": {
       "actions": {
         "type": "array",
@@ -4213,7 +4213,7 @@
           "type": "object",
           "ref": "InteractionAction"
         },
-        "doc": "What the player can do here. Each names a world `controls` action for its key, so declare\nit in the world (`controls: { use: ['KeyE'] }`).",
+        "doc": "What the player can do here. Each is pressed with a world `controls` action: `interact` (E)\nunless it names another (declare that one in the world: `controls: { read: ['KeyR'] }`).",
         "optional": true,
         "default": []
       },
@@ -4231,6 +4231,38 @@
       },
       "onAction": {
         "type": "function",
+        "optional": true
+      },
+      "dialogue": {
+        "type": "array",
+        "items": {
+          "type": "union",
+          "variants": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "ref": "Interactable.dialogue"
+            }
+          ]
+        },
+        "doc": "Lines it says when talked to (a signpost, a terminal): as `Person`'s `dialogue`, shown in the\nworld's panel, with a Talk action on `interact`.",
+        "optional": true
+      },
+      "speaker": {
+        "type": "string",
+        "doc": "The speaker's name in the panel.",
+        "optional": true
+      },
+      "onSelect": {
+        "type": "function",
+        "doc": "An answer was picked in the conversation: its `id`.",
+        "optional": true
+      },
+      "onDialogue": {
+        "type": "function",
+        "doc": "Everything that happens in the conversation.",
         "optional": true
       },
       "children": {
@@ -4276,7 +4308,52 @@
           },
           "control": {
             "type": "string",
-            "doc": "The world `controls` action that triggers it (declare `talk: ['KeyT']` in the world's\n`controls`). The prompt shows the key bound to it, so a remap relabels it."
+            "doc": "The world `controls` action that triggers it. Default `interact` (E); name your own and\ndeclare it in the world's `controls` (`talk: ['KeyT']`). The prompt shows the key bound to\nit, so a remap relabels it.",
+            "optional": true
+          }
+        }
+      },
+      "Interactable.dialogue": {
+        "props": {
+          "say": {
+            "type": "string",
+            "doc": "The words."
+          },
+          "id": {
+            "type": "string",
+            "doc": "A name for this line, for an answer's `goto`.",
+            "optional": true
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "ref": "DialogueChoice"
+            },
+            "doc": "Answers to pick from; the conversation waits until one is picked.",
+            "optional": true
+          },
+          "goto": {
+            "type": "string",
+            "doc": "Where to go after this line (one without answers): a line's `id`, or `\"end\"`. Unset: the\nnext line.",
+            "optional": true
+          }
+        }
+      },
+      "DialogueChoice": {
+        "props": {
+          "id": {
+            "type": "string",
+            "doc": "Reported to `onSelect` when picked."
+          },
+          "label": {
+            "type": "string",
+            "doc": "What the player says, shown on the button."
+          },
+          "goto": {
+            "type": "string",
+            "doc": "The `id` of the line to go to, or `\"end\"`. Unset: the line after this one.",
+            "optional": true
           }
         }
       }
@@ -6077,12 +6154,39 @@
       },
       "actionRadius": {
         "type": "number",
-        "doc": "How close the avatar must come for `actions`, in units.",
+        "doc": "How close the avatar must come for `actions` and Talk, in units.",
         "optional": true,
         "default": 2
       },
       "onAction": {
         "type": "function",
+        "optional": true
+      },
+      "dialogue": {
+        "type": "array",
+        "items": {
+          "type": "union",
+          "variants": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "ref": "Person.dialogue"
+            }
+          ]
+        },
+        "doc": "What the figure says when talked to: lines in order, each the words alone or\n`{ say, id, choices }` (answers to pick from; an answer's `goto` jumps to a line's `id`, or\n`\"end\"`). Near it, a Talk action joins the prompt, on the world's `interact` key (E); the\nconversation shows in the world's panel, and the figure stops and faces the avatar until it\nends. Walking away closes it; talking again picks up where it was, or starts over once\nfinished.",
+        "optional": true
+      },
+      "onSelect": {
+        "type": "function",
+        "doc": "An answer was picked in the conversation: its `id`.",
+        "optional": true
+      },
+      "onDialogue": {
+        "type": "function",
+        "doc": "Everything that happens in the conversation: `open`, each `line`, each `choice`, `close`.",
         "optional": true
       },
       "collider": {
@@ -6456,7 +6560,52 @@
           },
           "control": {
             "type": "string",
-            "doc": "The world `controls` action that triggers it (declare `talk: ['KeyT']` in the world's\n`controls`). The prompt shows the key bound to it, so a remap relabels it."
+            "doc": "The world `controls` action that triggers it. Default `interact` (E); name your own and\ndeclare it in the world's `controls` (`talk: ['KeyT']`). The prompt shows the key bound to\nit, so a remap relabels it.",
+            "optional": true
+          }
+        }
+      },
+      "Person.dialogue": {
+        "props": {
+          "say": {
+            "type": "string",
+            "doc": "The words."
+          },
+          "id": {
+            "type": "string",
+            "doc": "A name for this line, for an answer's `goto`.",
+            "optional": true
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "ref": "DialogueChoice"
+            },
+            "doc": "Answers to pick from; the conversation waits until one is picked.",
+            "optional": true
+          },
+          "goto": {
+            "type": "string",
+            "doc": "Where to go after this line (one without answers): a line's `id`, or `\"end\"`. Unset: the\nnext line.",
+            "optional": true
+          }
+        }
+      },
+      "DialogueChoice": {
+        "props": {
+          "id": {
+            "type": "string",
+            "doc": "Reported to `onSelect` when picked."
+          },
+          "label": {
+            "type": "string",
+            "doc": "What the player says, shown on the button."
+          },
+          "goto": {
+            "type": "string",
+            "doc": "The `id` of the line to go to, or `\"end\"`. Unset: the line after this one.",
+            "optional": true
           }
         }
       }

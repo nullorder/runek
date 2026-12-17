@@ -61,6 +61,8 @@ export function useShortcuts() {
       if (e.key === 'Escape') {
         if (s.paletteOpen || s.helpOpen)
           useWorkshop.setState({ paletteOpen: false, helpOpen: false })
+        // Esc first closes a conversation in the played world (the world hears it too).
+        else if (s.playing && (s.talking || performance.now() - s.talkEndedAt < 100)) return
         else if (s.playing) stopPlay()
         else if (s.focusMode) useWorkshop.setState({ focusMode: false })
         else select(null)

@@ -331,13 +331,35 @@ Give a figure `actions` and a prompt appears over it when the avatar comes close
 
 Only the nearest figure in range shows its prompt and takes the key, so two people standing together never both answer `T`. Keys come through the world's keyboard, so they yield to text fields, `input={false}`, and `paused` like everything else. The prompt reads its key names from the world's `controls`, so remapping `talk` relabels it.
 
-Anything else can offer actions the same way by wrapping it in `Interactable` (with `use: ['KeyE']` in the world's `controls`):
+An action without a `control` is pressed with `interact`, which every world binds to E. Anything else can offer actions the same way by wrapping it in `Interactable`:
 
 ```tsx
-<Interactable actions={[{ id: 'sit', label: 'Sit', control: 'use' }]} onAction={sitDown}>
+<Interactable actions={[{ id: 'sit', label: 'Sit' }]} onAction={sitDown}>
   <Sofa />
 </Interactable>
 ```
+
+## Conversations your own way
+
+A figure with `dialogue` (see [Conversations](/docs/the-world-provider#conversations)) talks through the world's own panel. To draw conversations in your app's UI instead, turn the panel off and take the open conversation from `onConversation`:
+
+```tsx
+const [talk, setTalk] = useState<Conversation | null>(null)
+
+<World dialogue={false} onConversation={setTalk}>…</World>
+{talk && (
+  <MyDialog
+    speaker={talk.speaker}
+    text={talk.say}
+    answers={talk.choices.map((c) => c.label)}
+    onNext={talk.next}
+    onAnswer={talk.choose}
+    onClose={talk.close}
+  />
+)}
+```
+
+It's called on every line and with `null` when the conversation closes. Inside the world, `useConversation()` reads the same thing. The keys keep working either way: `interact` goes on, digits answer, Escape closes.
 
 Clicking works the same way: a `Book` or a `Bookshelf` book only lights up and takes a click once the avatar is within `reach` of it (3 units from its eyes by default), so a shelf across the room can't be opened from where you stand. With no `Player` mounted, as in an orbit-camera viewer or the editor, everything stays clickable. Your own clickable meshes can follow the same rule with `useReach` from `@runek/core`:
 

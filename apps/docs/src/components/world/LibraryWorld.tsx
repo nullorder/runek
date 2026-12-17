@@ -18,6 +18,7 @@ import {
   Wall,
 } from '@runek/components'
 import {
+  type DialogueLine,
   type LightLook,
   useLight,
   useMaterial,
@@ -94,6 +95,42 @@ const RUNE_SCALE = 0.095
 const RUNE_STROKE = 0.13
 const RUNE_DEPTH = 0.1
 const RUNE_GREEN = '#3df58a'
+
+/** The librarian's conversation: what the room is, and where the rest of it is. */
+const LIBRARIAN: DialogueLine[] = [
+  'Welcome to the library. Every book on these shelves is a page of the Runek docs.',
+  {
+    id: 'ask',
+    say: 'What are you looking for?',
+    choices: [
+      { id: 'read', label: 'How do I read one?', goto: 'read' },
+      { id: 'components', label: 'Where are the components?', goto: 'components' },
+      { id: 'build', label: 'Can I build my own world?', goto: 'build' },
+      { id: 'bye', label: 'Just looking, thanks.', goto: 'end' },
+    ],
+  },
+  {
+    id: 'read',
+    say: 'Walk up to a shelf and click a book. Each shelf is a section, labelled on top.',
+    goto: 'ask',
+  },
+  {
+    id: 'components',
+    say: 'Through the doorway under the Component Gallery sign. Every component is on display in there.',
+    goto: 'ask',
+  },
+  {
+    id: 'build',
+    say: 'Through the Workshop door. Start a world there, or bring one of your own.',
+    goto: 'ask',
+  },
+]
+
+/** The guard stops to talk, then walks on. */
+const GUARD: DialogueLine[] = [
+  'Hello there.',
+  'Just keeping an eye on the shelves. Enjoy the library.',
+]
 
 /** Where the east wall opens onto the Workshop. */
 const WORKSHOP_DOOR_Z = 4.6
@@ -425,6 +462,7 @@ export default function LibraryWorld({
           seed={12}
           kind="scholar"
           label="Librarian"
+          dialogue={LIBRARIAN}
         />
         <Person position={[3.1, 0, 2.4]} rotation={[0, 2.5, 0]} seed={41} kind="traveler" />
         <Person
@@ -437,6 +475,8 @@ export default function LibraryWorld({
           ]}
           loop="pingpong"
           pause={2.5}
+          label="Guard"
+          dialogue={GUARD}
         />
         <Person position={[-1.6, 0, -0.4]} seed={58} wander={2.2} pose="wave" />
         <Person position={[1.6, 0, 1]} seed={77} kind="merchant" wander={2.2} speed={1.1} />
