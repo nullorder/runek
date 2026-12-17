@@ -72,6 +72,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A world-level `lod` setting (`1`, or `{ "scale", "budget" }`, also
   `<World lod>`) scales every detail distance, streamed or not. The
   workshop's Export as TSX keeps it, and the world's `touch`.
+- A Street of houses template in the workshop: twenty furnished houses on a
+  block at dusk, each floor a `Zone` with its door, windows and stairwell as
+  portals.
 
 ### Changed
 
