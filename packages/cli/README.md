@@ -9,6 +9,8 @@
 ```sh
 npx @runek/cli init                          # write runek.config.json + the install dir
 npx @runek/cli add player terrain bookshelf  # pull source + deps into your project
+npx @runek/cli diff                          # what the registry changed, and what you did
+npx @runek/cli update --core latest          # re-pull components, merging in your edits
 npx @runek/cli list                          # browse the catalog
 npx @runek/cli info bookshelf                # props, defaults, deps, and examples for one component
 npx @runek/cli validate public/world.json    # check types, props, and values in a world file
@@ -18,9 +20,9 @@ npx @runek/cli skill                         # install the Runek skill for codin
 npx @runek/cli mcp                           # read-only MCP server for agent clients (stdio)
 ```
 
-`add` resolves registry dependencies recursively (`house` pulls its walls, floor, roof, door, and window), writes the source verbatim (components import the published `@runek/core`), and installs the npm packages the components need via your detected package manager.
+`add` resolves registry dependencies recursively (`house` pulls its walls, floor, roof, door, and window), writes the source verbatim (components import the published `@runek/core`), and installs the npm packages the components need via your detected package manager. It records what it wrote in `runek.lock.json`, so `update` can later merge the registry's changes with your edits instead of overwriting them ([docs](https://runek.nullorder.org/docs/cli#update)).
 
-`list`, `info`, `validate`, and `check-world` take `--json` for scripts and agents. Agent clients can instead start `runek mcp`, which serves the same lookups and checks as read-only MCP tools: `claude mcp add runek --scope project -- npx -y @runek/cli mcp` ([docs](https://runek.nullorder.org/docs/mcp)).
+`list`, `info`, `diff`, `validate`, and `check-world` take `--json` for scripts and agents. Agent clients can instead start `runek mcp`, which serves the same lookups and checks as read-only MCP tools: `claude mcp add runek --scope project -- npx -y @runek/cli mcp` ([docs](https://runek.nullorder.org/docs/mcp)).
 
 Then compose a world:
 

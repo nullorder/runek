@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `runek update` re-pulls components and keeps your edits: each file is
+  merged between the release you installed, your copy and the new release,
+  and lines both sides changed get git-style conflict markers. It adds the
+  new release's files and registry dependencies and installs its npm
+  dependencies; `--core latest` moves every component and `@runek/core`
+  together. `runek diff` shows, per component, whether the registry changed
+  it, whether you did, and whether they merge, and with a name prints the
+  diff (`--local`, `--upstream`, `--json`, `--exit-code`). `add` and
+  `update` now write `runek.lock.json`, which records the release each
+  component came from; projects without one work too, since the CLI finds
+  the release by comparing files. The MCP server gains an `outdated` tool.
+
 - Conversations: a `Person` or `Interactable` with `dialogue` can be talked
   to. Its prompt offers Talk on E; the lines show in a panel at the bottom
   of the world (the world's body font, the palette's accent), and a line
@@ -45,6 +57,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   new MCP server docs page.
 
 ### Changed
+
+- The registry serves recent releases only: every patch of the newest release
+  line and the newest patch of the five before it (0.14.0 to 0.19.1 today).
+  0.6.0 to 0.13.0 are retired and listed as such in `/r/versions.json`, and
+  the CLI on one of their cores says so and points to
+  `runek update --core latest`.
 
 - Every world binds a new `interact` action to E: interaction prompts and
   Talk use it. An `InteractionAction` no longer needs a `control`; without

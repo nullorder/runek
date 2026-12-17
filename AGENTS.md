@@ -12,7 +12,7 @@ Guidelines for AI agents (Claude Code and others) working in this repository.
 packages/
   core/         @runek/core        — <World>, useWorld, seeded rng, contract types
   components/   @runek/components   — the procedural components (depends on core)
-  cli/          runek              — the `runek` CLI: init / add / list / info / validate / check-world / preview / skill
+  cli/          runek              — the `runek` CLI: init / add / diff / update / list / info / validate / check-world / preview / skill / mcp
 apps/
   docs/         the docs site (Astro + R3F): pre-rendered flat Markdown pages + a walkable 3D library world; also serves the registry at /r
 registry/       the served source registry: registry.json (index) + generated components/*.json, props.json, world.schema.json
@@ -24,7 +24,7 @@ Dependency direction is strictly one-way: `docs → components → core`. Nothin
 
 Decided model — **the shadcn split**: users pull editable component **source** into their project via `npx @runek/cli add <name>` (no black box), while the small runtime is the published **`@runek/core`** npm package the components import. `registry/registry.json` is the hand-maintained index; `registry/components/*.json` are **generated** (`just registry`) self-contained manifests with inlined source + auto-derived deps (each component declares `@runek/core` as an npm dependency, pinned to core's version). Component source is written verbatim — there's no import to rewrite. After editing any component or the index, run `just registry` to refresh the manifests, the prop schema (`props.json`), and the world JSON Schema (`world.schema.json`).
 
-The served registry is **versioned by release**: the docs deploy (`apps/docs/scripts/sync-registry.mjs`) copies each `v*` tag's committed `registry/` to `/r/<version>/`, writes `/r/versions.json`, and serves the latest stable release at `/r` itself. `main`'s registry is never served, so unreleased source can't reach users ahead of the `@runek/core` it needs; the CLI picks the snapshot matching a project's installed core (`--core` overrides). This relies on each release tag carrying a freshly generated `registry/`, which `just publish` guarantees.
+The served registry is **versioned by release**: the docs deploy (`apps/docs/scripts/sync-registry.mjs`) copies each recent `v*` tag's committed `registry/` to `/r/<version>/` (older releases are retired: `retain` in `registry-snapshots.mjs`), writes `/r/versions.json`, and serves the latest stable release at `/r` itself. `main`'s registry is never served, so unreleased source can't reach users ahead of the `@runek/core` it needs; the CLI picks the snapshot matching a project's installed core (`--core` overrides). This relies on each release tag carrying a freshly generated `registry/`, which `just publish` guarantees.
 
 ## Agent-facing surface
 

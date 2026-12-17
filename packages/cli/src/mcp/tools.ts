@@ -5,9 +5,11 @@ import { relative } from 'node:path'
 import { applyFixes, describeIssue, findCoreData, loadGroundRegistry } from '../check.ts'
 import { componentInfo } from '../info.ts'
 import type { IndexItem, SchemaMap } from '../lib.ts'
+import { readLock } from '../lock.ts'
 import { previewUrl, SHARE_SOFT_LIMIT, SITE, siteOrigin } from '../preview.ts'
+import { hasPending, planProject, summarize } from '../update.ts'
 import { buildReport, customTypes, findValidator, parseWorldText } from '../validate.ts'
-import { coreVersion } from '../versions.ts'
+import { coreVersion, resolveRegistry } from '../versions.ts'
 import { Project, SHORT_TTL_MS } from './context.ts'
 import { type JsonObject, type ToolDefinition, ToolError, type ToolResult } from './protocol.ts'
 
@@ -561,6 +563,64 @@ export function createTools(project: Project): ToolDefinition[] {
     }),
   }
 
+  const outdated: ToolDefinition = {
+    name: 'outdated',
+    title: 'Runek component updates',
+    description:
+      "Which installed components the registry has changed since they were added, which ones the user edited, and whether an update merges cleanly: per component, the snapshot it came from, the target snapshot, a status (up to date, update, edited, merge, conflict, removed) and the files involved, plus registry dependencies an update would add. Pass core: 'latest' to preview an upgrade. Applying updates is the shell command `npx @runek/cli update`.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        names: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Components to check (registry names); all installed ones when omitted.',
+        },
+        core: {
+          type: 'string',
+          description:
+            "Check against the registry for this @runek/core instead of the installed one: a version or 'latest'.",
+        },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        registry: { type: ['string', 'null'] },
+        components: { type: 'array', items: { type: 'object' } },
+        adds: { type: 'array', items: { type: 'string' } },
+        pending: { type: 'boolean' },
+      },
+      required: ['registry', 'components', 'adds', 'pending'],
+    },
+    annotations: { ...READ_ONLY, openWorldHint: true },
+    call: tracked(async (args) => {
+      const names = args.names
+      if (
+        names !== undefined &&
+        (!Array.isArray(names) || names.some((n) => typeof n !== 'string'))
+      ) {
+        throw new ToolError('"names" must be an array of strings')
+      }
+      const core = optionalString(args, 'core')
+      const registry = core
+        ? await resolveRegistry(project.registryBase(), project.root, core)
+        : await project.registry()
+      try {
+        const plan = await planProject({
+          componentDir: project.componentDir(),
+          registry,
+          lock: readLock(project.root),
+          names: names as string[] | undefined,
+        })
+        return { ...summarize(registry, plan), pending: hasPending(plan) }
+      } catch (err) {
+        throw new ToolError((err as Error).message)
+      }
+    }),
+  }
+
   return [
     searchComponents,
     getComponent,
@@ -569,7 +629,8 @@ export function createTools(project: Project): ToolDefinition[] {
     previewWorld,
     readDocs,
     projectStatus,
+    outdated,
   ]
 }
 
-export const INSTRUCTIONS = `Runek is a registry of procedural 3D components for React Three Fiber; a world is JSON ({ "version": 1, "nodes": [{ "type": "Bench", "props": { "seed": 7 } }] }). Before writing props, find components with search_components and read their props with get_component; never guess prop names. After editing a world, run validate_world and then check_world, and fix what they report. preview_world gives a link for the user. These tools only read: install components with the shell command \`npx @runek/cli add <name>\`.`
+export const INSTRUCTIONS = `Runek is a registry of procedural 3D components for React Three Fiber; a world is JSON ({ "version": 1, "nodes": [{ "type": "Bench", "props": { "seed": 7 } }] }). Before writing props, find components with search_components and read their props with get_component; never guess prop names. After editing a world, run validate_world and then check_world, and fix what they report. preview_world gives a link for the user. outdated reports which installed components have registry updates and whether they merge with the user's edits. These tools only read: install components with the shell command \`npx @runek/cli add <name>\`, update them with \`npx @runek/cli update\`.`

@@ -79,7 +79,7 @@ See [Runek for agents](https://runek.nullorder.org/docs/for-agents).
 packages/
   core/         @runek/core        — <World>, useWorld, seeded rng, contract types
   components/   @runek/components   — the procedural components
-  cli/          @runek/cli          — the CLI (init / add / list / info / validate / check-world / preview / skill); bin: runek
+  cli/          @runek/cli          — the CLI (init / add / diff / update / list / info / validate / check-world / preview / skill / mcp); bin: runek
 apps/
   docs/         the docs site (flat docs + a walkable 3D library); serves the registry at /r
 registry/       registry.json (index) + generated components/*.json, props.json, world.schema.json

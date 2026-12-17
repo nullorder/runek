@@ -223,6 +223,22 @@ describe('project_status', () => {
   })
 })
 
+describe('outdated', () => {
+  it('reports every installed component against the registry', async () => {
+    const out = await ok('outdated', { names: ['bench'] })
+    expect(out.registry).toBeNull()
+    expect(out.components).toEqual([
+      expect.objectContaining({ name: 'bench', status: expect.any(String) }),
+    ])
+    expect(typeof out.pending).toBe('boolean')
+  })
+
+  it('refuses names that are not installed', async () => {
+    const out = await call('outdated', { names: ['no-such-thing'] })
+    expect(out.isError).toBe(true)
+  })
+})
+
 describe('Cache', () => {
   it('serves the last value when a refresh fails, and says so', async () => {
     const cache = new Cache()

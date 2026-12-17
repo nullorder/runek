@@ -52,6 +52,7 @@ That writes `.mcp.json`, which you can commit so everyone working on the project
 | `preview_world` | A [workshop](/docs/the-workshop) link with the world in it, for you to walk and tune. |
 | `read_docs` | These docs as Markdown: the [llms.txt](/llms.txt) index, or one page by slug. |
 | `project_status` | The project root, config, installed `@runek/core`, registry snapshot, and installed components. |
+| `outdated` | Which installed components the registry has changed, which you edited, and whether an update merges cleanly; `core: "latest"` previews an upgrade. Same as `runek diff --json`. Applying it is `runek update`. |
 
 A world goes to `validate_world`, `check_world` and `preview_world` either as a `path` (a `.json` file inside the project; paths outside it are refused) or inline as `world` (the JSON text or object).
 

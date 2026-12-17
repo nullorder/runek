@@ -19,12 +19,25 @@ import {
   fetchSkill,
   installCommand,
   installDependencies,
+  type Manifest,
   readConfig,
   resolveItems,
   writeConfig,
   writeFiles,
 } from './lib.ts'
+import { LOCK_FILE, type Lock, lockEntry, normalize, readLock, writeLock } from './lock.ts'
+import { splitLines, unifiedDiff } from './merge.ts'
 import { previewUrl, SHARE_SOFT_LIMIT } from './preview.ts'
+import {
+  applyPlan,
+  type ComponentPlan,
+  type ComponentStatus,
+  fileCounts,
+  hasPending,
+  type ProjectPlan,
+  planProject,
+  summarize,
+} from './update.ts'
 import {
   buildReport,
   customTypes,
@@ -57,6 +70,10 @@ type Options = {
   out?: string
   open?: boolean
   cwd?: string
+  local?: boolean
+  upstream?: boolean
+  'exit-code'?: boolean
+  'dry-run'?: boolean
 }
 
 const SKILL_PATH = '.claude/skills/runek/SKILL.md'
@@ -69,6 +86,8 @@ ${bold('Usage')}
   runek init [options]              Create ${CONFIG_HINT} and the component directory
   runek add <name...> [options]     Add components (and their dependencies)
   runek list [options]              List everything in the registry
+  runek diff [name...] [options]    What an update would change, and your own edits
+  runek update [name...] [options]  Re-pull components, merging in your edits
   runek info <name> [options]       Show a component's props, defaults, deps, and examples
   runek validate <file> [options]   Check a world file's types, props, and values
   runek check-world <file> [opts]   Find buried and floating nodes in a world file
@@ -81,7 +100,7 @@ ${bold('Options')}
   --registry <url|path>   Registry base (default: ${DEFAULT_CONFIG.registry})
   --core <version|latest> Use the registry for this @runek/core (default: the project's)
   --dir <path>            Install directory (default: ${DEFAULT_CONFIG.dir})
-  --overwrite             Overwrite files that already exist
+  --overwrite             Overwrite files that already exist (update: drop your edits)
   --no-install            Print the dependency install command instead of running it
   --force                 (init) overwrite an existing config
   --strict                (validate, check-world) exit non-zero on warnings / anything found
@@ -91,6 +110,10 @@ ${bold('Options')}
   --out <path>            (skill) where to write the skill (default: ${SKILL_PATH})
   --open                  (preview) open the link in your browser
   --cwd <path>            (mcp) project root (default: the directory it starts in)
+  --local                 (diff) show your edits instead
+  --upstream              (diff) show the registry's changes instead
+  --exit-code             (diff) exit 1 when an update would change anything
+  --dry-run               (update) report what would change, write nothing
   -v, --version           Print the CLI version
   -h, --help              Show this help
 
@@ -99,6 +122,8 @@ ${bold('Examples')}
   runek add player terrain bookshelf
   runek list --registry ./registry
   runek add bookshelf --core latest
+  runek diff
+  runek update --core latest
   runek info bookshelf
   runek validate public/world.json
   runek check-world public/world.json --strict
@@ -121,6 +146,10 @@ async function main(): Promise<void> {
       out: { type: 'string' },
       open: { type: 'boolean' },
       cwd: { type: 'string' },
+      local: { type: 'boolean' },
+      upstream: { type: 'boolean' },
+      'exit-code': { type: 'boolean' },
+      'dry-run': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
     },
@@ -152,6 +181,10 @@ async function main(): Promise<void> {
     case 'list':
     case 'ls':
       return list(opts)
+    case 'diff':
+      return diff(names, opts)
+    case 'update':
+      return update(names, opts)
     case 'info':
       return info(names[0], opts)
     case 'validate':
@@ -229,6 +262,7 @@ async function add(names: string[], opts: Options): Promise<void> {
   for (const path of skipped)
     console.log(`  ${yellow('•')} ${config.dir}/${path} ${dim('(exists, skipped)')}`)
   if (skipped.length > 0) console.log(dim('  pass --overwrite to replace skipped files'))
+  recordInstalls(cwd, join(cwd, config.dir), manifests, registry.version ?? null)
 
   const deps = collectDependencies(manifests)
   if (deps.length === 0) {
@@ -244,6 +278,241 @@ async function add(names: string[], opts: Options): Promise<void> {
   console.log(`\n${bold('Installing')} ${deps.join(', ')} ${dim(`(${pm})`)}`)
   installDependencies(cwd, pm, deps)
   console.log(`\n${green('✓')} done`)
+}
+
+/**
+ * Record in the lock what `add` put in place: a component whose files are all as the registry
+ * serves them (written now, or already identical). One with a file left as you had it keeps
+ * its old record, so `diff` and `update` still know what you started from.
+ */
+function recordInstalls(
+  cwd: string,
+  componentDir: string,
+  manifests: Manifest[],
+  version: string | null,
+): void {
+  const lock = readLock(cwd)
+  let changed = false
+  for (const m of manifests) {
+    if (!asServed(componentDir, m)) continue
+    lock.components[m.name] = lockEntry(m, version)
+    changed = true
+  }
+  if (changed) writeLock(cwd, lock)
+}
+
+/** Every file of `m` is on disk exactly as the registry serves it. */
+function asServed(componentDir: string, m: Manifest): boolean {
+  return m.files.every((f) => {
+    const path = join(componentDir, f.path)
+    return existsSync(path) && normalize(readFileSync(path, 'utf8')) === normalize(f.content)
+  })
+}
+
+type Planned = ProjectPlan & {
+  cwd: string
+  dir: string
+  componentDir: string
+  registry: ResolvedRegistry
+  lock: Lock
+}
+
+/** Plan `diff` / `update` for the named components (all installed ones when none are named). */
+async function planFor(names: string[], opts: Options): Promise<Planned> {
+  const cwd = process.cwd()
+  const config = readConfig(cwd)
+  const dir = opts.dir ?? config.dir
+  const componentDir = join(cwd, dir)
+  const registry = await registryFor(opts, cwd)
+  const lock = readLock(cwd)
+  const plan = await planProject({
+    componentDir,
+    registry,
+    lock,
+    names,
+    overwrite: !!opts.overwrite,
+  })
+  if (plan.installed.length === 0) {
+    throw new Error(`no Runek components found in ${dir}; add some with "runek add <name>"`)
+  }
+  return { ...plan, cwd, dir, componentDir, registry, lock }
+}
+
+const STATUS_COLOR: Record<ComponentStatus, (s: string) => string> = {
+  'up to date': dim,
+  update: cyan,
+  edited: (s) => s,
+  merge: yellow,
+  conflict: red,
+  removed: yellow,
+}
+
+function describePlan(plan: ComponentPlan): string {
+  const changed = plan.files.filter((f) => f.status !== 'same')
+  if (plan.status === 'removed') return dim('not in this registry snapshot; your files stay')
+  if (plan.status === 'conflict') {
+    return changed
+      .filter((f) => f.status === 'conflict')
+      .map((f) => `${f.path} (${f.conflicts} conflict${f.conflicts === 1 ? '' : 's'})`)
+      .join(', ')
+  }
+  return changed
+    .map((f) => {
+      const { yours, registry } = fileCounts(f)
+      if (f.status === 'add') return `${f.path} (new)`
+      if (f.status === 'drop') return `${f.path} (dropped by the registry; yours stays)`
+      if (f.status === 'edited') return `${f.path} yours +${yours.added} -${yours.removed}`
+      if (f.status === 'merge') {
+        return `${f.path} yours +${yours.added} -${yours.removed}, registry +${registry.added} -${registry.removed}`
+      }
+      return `${f.path} +${registry.added} -${registry.removed}`
+    })
+    .join(', ')
+}
+
+function printPlans(planned: Planned): void {
+  const width = Math.max(...planned.plans.map((p) => p.name.length))
+  for (const plan of planned.plans) {
+    const from = plan.from ?? '?'
+    const versions = plan.to && plan.from !== plan.to ? `${from} → ${plan.to}` : from
+    const assumed = plan.assumed ? dim(' (base guessed)') : ''
+    const detail = describePlan(plan)
+    console.log(
+      `  ${plan.name.padEnd(width)}  ${versions.padEnd(17)} ${STATUS_COLOR[plan.status](plan.status.padEnd(10))} ${detail}${assumed}`,
+    )
+  }
+  if (planned.adds.length)
+    console.log(`  ${green('+')} adds ${planned.adds.join(', ')} ${dim('(new dependencies)')}`)
+}
+
+async function diff(names: string[], opts: Options): Promise<void> {
+  if (opts.local && opts.upstream) throw new Error('pass --local or --upstream, not both')
+  const planned = await planFor(names, opts)
+  if (opts['exit-code'] && hasPending(planned)) process.exitCode = 1
+  if (opts.json) {
+    printJson(summarize(planned.registry, planned))
+    return
+  }
+  if (names.length === 0 && !opts.local && !opts.upstream) {
+    printPlans(planned)
+    console.log(
+      hasPending(planned)
+        ? dim('\n"runek diff <name>" shows the changes; "runek update" applies them')
+        : `\n${green('✓')} nothing to update`,
+    )
+    return
+  }
+  const where = (path: string) => `${planned.dir}/${path}`
+  for (const plan of planned.plans) {
+    for (const file of plan.files) {
+      const lines = (text?: string) => (text === undefined ? [] : splitLines(text))
+      let out = ''
+      if (opts.local) {
+        out = unifiedDiff(lines(file.base), lines(file.yours), {
+          from: `registry ${plan.from ?? '?'}/${file.path}`,
+          to: where(file.path),
+        })
+      } else if (opts.upstream) {
+        out = unifiedDiff(lines(file.base), lines(file.target), {
+          from: `registry ${plan.from ?? '?'}/${file.path}`,
+          to: `registry ${plan.to ?? '?'}/${file.path}`,
+        })
+      } else if (file.result !== undefined) {
+        out = unifiedDiff(lines(file.yours), lines(file.result), {
+          from: where(file.path),
+          to: `${where(file.path)} (after update)`,
+        })
+      }
+      if (out) process.stdout.write(colorDiff(out))
+    }
+  }
+}
+
+function colorDiff(text: string): string {
+  if (!process.stdout.isTTY || process.env.NO_COLOR) return text
+  return text
+    .split('\n')
+    .map((line) =>
+      line.startsWith('+++') || line.startsWith('---')
+        ? bold(line)
+        : line.startsWith('@@')
+          ? cyan(line)
+          : line.startsWith('+')
+            ? green(line)
+            : line.startsWith('-')
+              ? red(line)
+              : line,
+    )
+    .join('\n')
+}
+
+async function update(names: string[], opts: Options): Promise<void> {
+  const planned = await planFor(names, opts)
+  const { registry } = planned
+  const core = registry.core?.version
+  const crossing = Boolean(core && registry.version && !sameReleaseLine(core, registry.version))
+  if (crossing && names.length && !opts.force) {
+    throw new Error(
+      `moving to registry ${registry.version} also moves @runek/core from ${core}; update every component together ("runek update${opts.core ? ` --core ${opts.core}` : ''}") so none is left on the old API, or pass --force`,
+    )
+  }
+  printPlans(planned)
+  const changing = planned.plans.filter((p) => ['update', 'merge', 'conflict'].includes(p.status))
+  if (opts['dry-run']) {
+    console.log(dim('\n--dry-run: nothing written'))
+    return
+  }
+
+  const written = applyPlan(planned.componentDir, planned.plans, planned.lock)
+  for (const path of written) console.log(`  ${green('~')} ${planned.dir}/${path}`)
+
+  // Crossing a release line moves @runek/core, which every component's dependencies carry.
+  let manifests: Manifest[] = (crossing ? planned.plans : changing).flatMap((p) =>
+    p.target ? [p.target] : [],
+  )
+  if (planned.adds.length) {
+    const added = await resolveItems(registry.base, planned.adds)
+    const fresh = added.filter((m) => !planned.installed.some((i) => i.name === m.name))
+    const result = writeFiles(
+      planned.cwd,
+      planned.dir,
+      fresh.flatMap((m) => m.files),
+      false,
+    )
+    for (const path of result.written) console.log(`  ${green('+')} ${planned.dir}/${path}`)
+    for (const m of fresh) {
+      if (asServed(planned.componentDir, m)) {
+        planned.lock.components[m.name] = lockEntry(m, registry.version ?? null)
+      }
+    }
+    manifests = [...manifests, ...fresh]
+  }
+  writeLock(planned.cwd, planned.lock)
+  console.log(dim(`  wrote ${LOCK_FILE}`))
+
+  const conflicted = planned.plans.flatMap((p) =>
+    p.files.filter((f) => f.status === 'conflict').map((f) => `${planned.dir}/${f.path}`),
+  )
+  // Before installing, so a failed install doesn't hide which files need resolving.
+  if (conflicted.length) {
+    console.log(
+      `\n${red(`${conflicted.length} file(s) with conflicts`)}, marked <<<<<<< yours / >>>>>>> registry:`,
+    )
+    for (const path of conflicted) console.log(`  ${path}`)
+    process.exitCode = 1
+  }
+  const deps = collectDependencies(manifests)
+  if (deps.length) {
+    const pm = detectPackageManager(planned.cwd)
+    if (opts['no-install']) {
+      console.log(`\n${bold('Install dependencies:')}\n  ${installCommand(pm, deps)}`)
+    } else {
+      console.log(`\n${bold('Installing')} ${deps.join(', ')} ${dim(`(${pm})`)}`)
+      installDependencies(planned.cwd, pm, deps)
+    }
+  }
+  if (conflicted.length) return
+  console.log(`\n${green('✓')} ${changing.length ? 'updated' : 'nothing to update'}`)
 }
 
 async function list(opts: Options): Promise<void> {

@@ -108,7 +108,7 @@ describe('resolveRegistry', () => {
 
   it('uses a registry without versions.json as-is', async () => {
     const resolved = await resolveRegistry(localRegistry, tempDir())
-    expect(resolved).toEqual({ base: localRegistry })
+    expect(resolved).toEqual({ base: localRegistry, root: localRegistry })
   })
 
   it('rejects --core on an unversioned registry', async () => {
