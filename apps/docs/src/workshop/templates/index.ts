@@ -1,5 +1,6 @@
 import type { WorldData, WorldNode } from '@runek/core/data'
 import type { CameraState, Stage } from '../share/codec'
+import { streetNodes } from './street'
 
 export interface Template {
   id: string
@@ -343,6 +344,20 @@ export const TEMPLATES: Template[] = [
           props: { position: [3.75, 0, 0], age: 'child', kind: 'farmer', pose: 'play', seed: 55 },
         },
       ],
+    },
+  },
+  {
+    id: 'street',
+    title: 'Street of houses',
+    description:
+      'Twenty furnished houses on a block at dusk. Each floor is a zone: walk it and only the rooms you can see into are drawn.',
+    stage: 'plot',
+    camera: { position: [-18, 9, 14], target: [-6, 0, 1.5] },
+    world: {
+      version: 1,
+      meta: { title: 'Street of houses' },
+      time: '19:40',
+      nodes: streetNodes(),
     },
   },
 ]
