@@ -12,7 +12,7 @@ order: 100
 npx @runek/cli add person
 ```
 
-Pulls `interactable`, `sign`, `@react-three/drei@^10.7.7`, `@react-three/fiber@^9.6.1`, `@react-three/rapier@^2.2.0`, `@runek/core@^0.19.1`, `three@^0.184.0`.
+Pulls `interactable`, `sign`, `@react-three/drei@^10.7.7`, `@react-three/fiber@^9.6.1`, `@react-three/rapier@^2.2.0`, `@runek/core@^0.20.0`, `three@^0.184.0`.
 
 ## Use it
 
@@ -173,6 +173,7 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 | `say` | `string` | **required** | The words. |
 | `id` | `string` |  | A name for this line, for an answer's `goto`. |
 | `choices` | `DialogueChoice[]` |  | Answers to pick from; the conversation waits until one is picked. |
+| `goto` | `string` |  | Where to go after this line (one without answers): a line's `id`, or `"end"`. Unset: the next line. |
 
 ### `DialogueChoice`
 

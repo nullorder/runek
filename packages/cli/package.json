@@ -1,10 +1,10 @@
 {
   "name": "@runek/cli",
-  "version": "0.19.1",
+  "version": "0.20.0",
   "publishConfig": {
     "access": "public"
   },
-  "description": "Runek CLI \u2014 pull procedural 3D component source into your project (source registry).",
+  "description": "Runek CLI — pull procedural 3D component source into your project (source registry).",
   "license": "MIT",
   "type": "module",
   "repository": {

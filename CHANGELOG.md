@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/nullorder/runek/compare/v0.19.1...HEAD)
+## [Unreleased](https://github.com/nullorder/runek/compare/v0.20.0...HEAD)
+
+## [0.20.0](https://github.com/nullorder/runek/compare/v0.19.1...v0.20.0) - 2026-12-18
 
 ### Added
 
@@ -20,7 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `update` now write `runek.lock.json`, which records the release each
   component came from; projects without one work too, since the CLI finds
   the release by comparing files. The MCP server gains an `outdated` tool.
-
 - Conversations: a `Person` or `Interactable` with `dialogue` can be talked
   to. Its prompt offers Talk on E; the lines show in a panel at the bottom
   of the world (the world's body font, the palette's accent), and a line
@@ -79,11 +80,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The registry serves recent releases only: every patch of the newest release
-  line and the newest patch of the five before it (0.14.0 to 0.19.1 today).
-  0.6.0 to 0.13.0 are retired and listed as such in `/r/versions.json`, and
-  the CLI on one of their cores says so and points to
-  `runek update --core latest`.
-
+  line and the newest patch of the five before it (0.15.0 to 0.20.0 with this
+  release). The rest (0.19.0, and 0.6.0 to 0.14.0) are retired and listed
+  as such in `/r/versions.json`, and the CLI on one of their cores says so
+  and points to `runek update --core latest`.
 - Every world binds a new `interact` action to E: interaction prompts and
   Talk use it. An `InteractionAction` no longer needs a `control`; without
   one it's pressed with `interact`. A world that already uses E for an

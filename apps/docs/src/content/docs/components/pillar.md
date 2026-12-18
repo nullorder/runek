@@ -12,7 +12,7 @@ order: 100
 npx @runek/cli add pillar
 ```
 
-Pulls `@runek/core@^0.19.1`.
+Pulls `@runek/core@^0.20.0`.
 
 ## Use it
 
