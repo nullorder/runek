@@ -63,7 +63,6 @@ export function DialoguePanel({ hub, touch, fonts, accent }: DialoguePanelProps)
   const waiting = c.choices.length > 0
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: keys go on through the world's `interact`
-    // biome-ignore lint/a11y/noStaticElementInteractions: a tap anywhere on the panel goes on
     <section
       className="runek-talk"
       data-touch={touching}

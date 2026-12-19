@@ -133,8 +133,13 @@ const GPU_FLAGS = software
 const profiles = new Set()
 const browsers = new Set()
 const removeProfile = (dir) => {
-  rmSync(dir, { recursive: true, force: true })
   profiles.delete(dir)
+  try {
+    // Chrome's helper processes can outlive it by a moment and still be writing here.
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  } catch (error) {
+    console.warn(`could not remove ${dir}: ${error.message}`)
+  }
 }
 // If the script dies mid-run, still don't leave profiles behind.
 process.on('exit', () => {
@@ -142,36 +147,90 @@ process.on('exit', () => {
   for (const dir of profiles) removeProfile(dir)
 })
 
-async function launch(port) {
+const START_MS = 20000
+const START_TRIES = 3
+
+/** Start a Chrome on a port of its own choosing and resolve to it and its page's debugger URL.
+ *  Rejects with what Chrome printed if it exits or says nothing useful within `START_MS`. */
+async function startChrome() {
   const profile = mkdtempSync(join(tmpdir(), 'runek-perf-'))
   profiles.add(profile)
-  const chrome = spawn(chromePath(), [
-    '--headless=new',
-    `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profile}`,
-    ...GPU_FLAGS,
-    `--window-size=${WIDTH},${HEIGHT}`,
-    `--force-device-scale-factor=${scale}`,
-    // Uncapped, so fps shows headroom rather than stopping at the display's refresh rate.
-    '--disable-gpu-vsync',
-    '--disable-frame-rate-limit',
-    '--disable-background-timer-throttling',
-    '--disable-renderer-backgrounding',
-    '--no-first-run',
-    'about:blank',
-  ])
+  const chrome = spawn(
+    chromePath(),
+    [
+      '--headless=new',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${profile}`,
+      ...GPU_FLAGS,
+      `--window-size=${WIDTH},${HEIGHT}`,
+      `--force-device-scale-factor=${scale}`,
+      // Uncapped, so fps shows headroom rather than stopping at the display's refresh rate.
+      '--disable-gpu-vsync',
+      '--disable-frame-rate-limit',
+      '--disable-background-timer-throttling',
+      '--disable-renderer-backgrounding',
+      '--no-first-run',
+      'about:blank',
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'] },
+  )
   browsers.add(chrome)
-  chrome.once('exit', () => browsers.delete(chrome))
-  let ws
-  for (let i = 0; i < 100 && !ws; i++) {
-    await sleep(200)
+  let failed = null
+  chrome.once('error', (error) => {
+    failed = error.message
+    browsers.delete(chrome)
+  })
+  chrome.once('exit', (code, signal) => {
+    failed ??= `exited with ${signal ?? `code ${code}`}`
+    browsers.delete(chrome)
+  })
+  // Read for as long as Chrome runs: a full pipe would stall it.
+  let said = ''
+  let port = null
+  chrome.stderr.setEncoding('utf8').on('data', (text) => {
+    said = (said + text).slice(-4000)
+    port ??= /DevTools listening on ws:\/\/[^:]+:(\d+)\//.exec(said)?.[1] ?? null
+  })
+
+  const deadline = Date.now() + START_MS
+  while (!failed && Date.now() < deadline) {
+    await sleep(100)
+    if (!port) continue
     try {
       const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
       const page = targets.find((t) => t.type === 'page')
-      if (page) ws = new WebSocket(page.webSocketDebuggerUrl)
+      if (page) return { chrome, profile, url: page.webSocketDebuggerUrl }
     } catch {}
   }
-  if (!ws) throw new Error('Chrome did not start')
+  const why = failed ?? `no page after ${START_MS / 1000} s`
+  await stopChrome(chrome, profile)
+  throw new Error(`Chrome did not start (${why})${said ? `:\n${said.trim()}` : ''}`)
+}
+
+/** Stop Chrome and remove its profile, once it has let go of it. */
+async function stopChrome(chrome, profile) {
+  if (browsers.has(chrome)) {
+    const exited = new Promise((resolve) => chrome.once('exit', resolve))
+    chrome.kill()
+    const force = setTimeout(() => chrome.kill('SIGKILL'), 5000)
+    await exited
+    clearTimeout(force)
+  }
+  removeProfile(profile)
+}
+
+async function launch() {
+  let started
+  for (let attempt = 1; !started; attempt++) {
+    try {
+      started = await startChrome()
+    } catch (error) {
+      if (attempt === START_TRIES) throw error
+      console.warn(`${error.message}\nretrying (${attempt + 1} of ${START_TRIES})`)
+    }
+  }
+  const { chrome, profile, url } = started
+  const ws = new WebSocket(url)
   await new Promise((r) => ws.addEventListener('open', r))
   let id = 0
   const pending = new Map()
@@ -209,13 +268,7 @@ async function launch(port) {
   }
   const close = async () => {
     ws.close()
-    // Wait for Chrome to let go of the profile before removing it (unless it already exited).
-    if (chrome.exitCode === null && chrome.signalCode === null) {
-      const exited = new Promise((resolve) => chrome.once('exit', resolve))
-      chrome.kill()
-      await exited
-    }
-    removeProfile(profile)
+    await stopChrome(chrome, profile)
   }
   return { send, evaluate, key, click, close }
 }
@@ -290,8 +343,8 @@ const GPU_NAME = `(() => {
   return gl ? gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : null
 })()`
 
-async function measure(base, scenario, port, dpr) {
-  const b = await launch(port)
+async function measure(base, scenario, dpr) {
+  const b = await launch()
   try {
     const browser = (await b.send('Browser.getVersion')).result?.product
     await b.send('Page.enable')
@@ -364,7 +417,6 @@ if (!base) {
 }
 
 const failures = []
-let port = 9450
 
 // Measures every scenario at one pixel density; budgets apply only at the default one.
 async function measureAll(at) {
@@ -372,7 +424,7 @@ async function measureAll(at) {
   const results = {}
   if (update) console.log(`\npixel density ${at}${checked ? ' (budget)' : ''}`)
   for (const scenario of SCENARIOS) {
-    const r = await measure(base, scenario, port++, at)
+    const r = await measure(base, scenario, at)
     results[scenario.name] = r
     const limits = checked ? (budget.scenarios[scenario.name] ?? {}) : {}
     const cells = COUNTERS.map(([key, label, read]) => {

@@ -182,7 +182,6 @@ export function useDialogue(
   }, [hub, token])
 
   // A new script, or none, while talking: close quietly. Leaving the world: let go of the panel.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `scriptKey` is the trigger
   useEffect(() => {
     if (state.current) api.close('cancel')
   }, [scriptKey, api])
