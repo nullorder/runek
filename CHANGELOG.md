@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/nullorder/runek/compare/v0.20.0...HEAD)
 
+### Added
+
+- A `Person` is remembered between visits: built figures are kept in the
+  browser (IndexedDB, up to 200 MB), so in the docs library every close-up
+  figure is in 1.7 s after navigation the second time, instead of 8. They're
+  kept under a hash of the code that built them, so an edit to the component
+  builds them again. Production builds only; set `LIMIT` to `0` in
+  `person/store.ts` to keep nothing on a visitor's device.
+
 ### Changed
 
 - `Person` builds its figures in workers, so a crowd gets its detail much

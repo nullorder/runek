@@ -57,7 +57,11 @@ The editor ships from its own entry, `@runek/core/editor`, and is the only part 
 
 ## Builds in a worker
 
-`Person` builds its figures in workers of its own, with nothing to set up: one to three of them, depending on the machine, started by the first figure and stopped when there's nothing left to build. They come with the component's source (`person/build.worker.ts`), and Vite, webpack 5 and Next pick them up. Where workers aren't available the figures are built on the main thread, a few milliseconds at a time. The rest of this section is about streamed worlds.
+`Person` builds its figures in workers of its own, with nothing to set up: one to three of them, depending on the machine, started by the first figure and stopped when there's nothing left to build. They come with the component's source (`person/build.worker.ts`), and Vite, webpack 5 and Next pick them up. Where workers aren't available the figures are built on the main thread, a few milliseconds at a time.
+
+In a production build those workers also keep the figures they finish in the visitor's browser (IndexedDB, `runek-figures`, up to 200 MB, the ones unused longest go first), so on a second visit they're there at once. A figure is kept under a hash of the code that built it, so editing the component's source builds it again. Where storage is refused or full they're just built each time, and with `connect-src` set the worker needs `'self'` there to read its own script. Nothing but the figures is stored. If you'd rather keep nothing on a visitor's device, set `LIMIT` to `0` in `person/store.ts`.
+
+The rest of this section is about streamed worlds.
 
 A world that streams (`"stream": true`, see [worlds as data](/docs/worlds-as-data)) builds the components that export a `build` as you move. Those builds are plain data, so they can run off the main thread. Only your bundler knows where your components live, so the worker module is yours, and two lines long:
 

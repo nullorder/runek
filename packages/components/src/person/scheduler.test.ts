@@ -265,22 +265,48 @@ describe('without workers', () => {
 })
 
 describe('build.worker', () => {
-  it('answers with what the main thread would build, handing its arrays over', async () => {
+  /** The worker's module, run here, over a store that has `kept`. */
+  async function worker(kept: BuiltFigure | null = null) {
     vi.resetModules()
+    const remember = vi.fn(async () => {})
+    const recall = vi.fn(async () => kept)
+    vi.doMock('./store', () => ({ openStore: async () => ({ recall, remember }) }))
     let listen: (event: { data: FigureRequest }) => void = () => {}
-    const post = vi.fn()
     vi.stubGlobal('addEventListener', (_: string, l: typeof listen) => {
       listen = l
     })
+    const post = vi.fn()
     vi.stubGlobal('postMessage', post)
     await import('./build.worker')
-    listen({ data: structuredClone({ spec: specOf(7), lod: 'far' }) })
-    const [built, transfer] = post.mock.calls[0]
-    expect(built).toEqual(finish(buildFigure(specOf(7), 'far')))
+    const ask = async (data: FigureRequest) => {
+      listen({ data: structuredClone(data) })
+      await vi.waitFor(() => expect(post).toHaveBeenCalled())
+      return post.mock.calls[0] as [BuiltFigure, Transferable[]]
+    }
+    return { ask, recall, remember }
+  }
+  afterEach(() => {
+    vi.doUnmock('./store')
+  })
+  const expected = finish(buildFigure(specOf(7), 'far'))
+
+  it('answers with what the main thread would build, handing its arrays over', async () => {
+    const { ask, remember } = await worker()
+    const [built, transfer] = await ask({ spec: specOf(7), lod: 'far' })
+    expect(built).toEqual(expected)
+    expect(remember).toHaveBeenCalledWith(`far:${JSON.stringify(specOf(7))}`, built)
     expect(new Set(transfer).size).toBe(built.parts.length * 6)
     const bytes = structuredClone(built, { transfer })
     expect(bytes.parts[0].positions.length).toBeGreaterThan(0)
     expect(built.parts[0].positions.length).toBe(0)
+  })
+
+  it('answers with a figure kept from before, and keeps nothing twice', async () => {
+    const kept = { ...expected, height: 99 }
+    const { ask, remember } = await worker(kept)
+    const [built] = await ask({ spec: specOf(7), lod: 'far' })
+    expect(built.height).toBe(99)
+    expect(remember).not.toHaveBeenCalled()
   })
 
   it('imports no npm package, so it stays a small download', () => {
@@ -307,8 +333,10 @@ describe('build.worker', () => {
       './build.ts',
       './build.worker.ts',
       './lit.ts',
+      './pack.ts',
       './sdf.ts',
       './shape.ts',
+      './store.ts',
     ])
   })
 })
