@@ -2,7 +2,17 @@
 // baked occlusion, skin tint). A generator, so the scheduler can spread it over frames. Output is
 // plain typed arrays, shareable between every figure with the same spec.
 import { LIT, LIT_GAIN } from './lit'
-import { clamp01, type Field, lattice, len, noise3, type Prim, surfaceNets, type V3 } from './sdf'
+import {
+  clamp01,
+  type Field,
+  lattice,
+  len,
+  noise3,
+  type Prim,
+  type Raw,
+  surfaceNets,
+  type V3,
+} from './sdf'
 import { BONES, type PartDef, type Shape, shapeFigure } from './shape'
 import type { FigureSpec, MaterialKind } from './spec'
 
@@ -48,7 +58,9 @@ export function* buildFigure(spec: FigureSpec, lod: Lod): Generator<void, BuiltF
   for (const def of shape.parts) {
     if (lod === 'near' ? def.farOnly : def.nearOnly || def.far === null) continue
     const h = (lod === 'near' ? def.near : (def.far ?? def.near)) * scale
-    const raw = yield* surfaceNets(def.field, def.min, def.max, h)
+    const net = yield* surfaceNets(def.field, def.min, def.max, h)
+    // Only up close: a coarse hat doesn't sit tight enough to count on.
+    const raw = lod === 'near' && def.under ? uncovered(net, def.under) : net
     if (raw.indices.length === 0) continue
     const { skinIndex, skinWeight } = yield* weigh(
       raw.positions,
@@ -73,6 +85,33 @@ export function* buildFigure(spec: FigureSpec, lod: Lod): Generator<void, BuiltF
     triangles,
     drawn: spec.st.drawn,
   }
+}
+
+/** A mesh without the triangles that lie wholly inside `cover`. */
+export function uncovered({ positions: p, normals: n, indices }: Raw, cover: Field): Raw {
+  const count = p.length / 3
+  const hidden = new Uint8Array(count)
+  for (let v = 0; v < count; v++)
+    hidden[v] = cover(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]) < 0 ? 1 : 0
+  const at = new Int32Array(count).fill(-1)
+  const kept: number[] = []
+  const tris: number[] = []
+  for (let t = 0; t < indices.length; t += 3) {
+    if (hidden[indices[t]] && hidden[indices[t + 1]] && hidden[indices[t + 2]]) continue
+    for (let q = 0; q < 3; q++) {
+      const v = indices[t + q]
+      if (at[v] < 0) at[v] = kept.push(v) - 1
+      tris.push(at[v])
+    }
+  }
+  const pick = (a: Float32Array) => {
+    const out = new Float32Array(kept.length * 3)
+    kept.forEach((v, i) => {
+      out.set(a.subarray(v * 3, v * 3 + 3), i * 3)
+    })
+    return out
+  }
+  return { positions: pick(p), normals: pick(n), indices: new Uint32Array(tris) }
 }
 
 /**

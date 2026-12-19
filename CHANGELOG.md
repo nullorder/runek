@@ -17,6 +17,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Next bundle it. It uses one to three workers depending on the machine,
   and fewer while frames are slow. Without workers (an old browser, a content
   policy that blocks them) figures are built on the main thread as before.
+- A close-up `Person` has about a third fewer vertices, and looks the same:
+  plain cloth, shoes and hats are meshed more coarsely, faces, hair, ribbing,
+  collars and lit seams stay fine, and skin under hair and hats is left out.
+
+### Fixed
+
+- `Person` clothes have no holes in them. A cape was torn through wherever
+  its folds ran, and a belt was a lattice. The back of a robe or a long dress
+  was cut off flat, showing the legs, as were long ponytails, some shirt
+  cuffs and the crown of a bald head. Vests and tank tops had no cloth at the
+  sides, and skin showed at the hips and waist of wider builds.
 
 ## [0.20.0](https://github.com/nullorder/runek/compare/v0.19.1...v0.20.0) - 2026-12-18
 

@@ -76,6 +76,22 @@ function swing(q: Prim, pivot: V3, a: number): Prim {
   }
 }
 
+/**
+ * Cell size for a garment at full detail. Most cloth is solid down to the body and reads the same
+ * from a coarse mesh; what needs a finer one is what shows between the cells: ribbing, an edge
+ * between two colors, the steps an ink line traces, or a sheet that would tear.
+ */
+function clothCell(l: Layer, striped: boolean, drawn: boolean): number {
+  if (l.type === 'belt') return 0.0048
+  if (l.type === 'cape') return 0.0068
+  if (l.region === 'feet') return l.type === 'stockings' ? 0.0075 : 0.006
+  if (l.material === 'knit') return 0.0064
+  if (l.type === 'pleated') return 0.0068
+  if (striped) return drawn ? 0.0056 : 0.0068
+  // Any coarser, and necklines fray and a waistband shows through the shirt tucked into it.
+  return drawn ? 0.0068 : 0.0082
+}
+
 /** How a part is colored: a flat color, or a function of the surface point. */
 export type Paint = string | ((x: number, y: number, z: number) => string | null)
 
@@ -95,6 +111,9 @@ export interface PartDef {
    *  loosely while the bodice above follows the torso and arms tightly). */
   below?: { y: number; maxX: number; prims: Prim[]; sigma: number }
   paint: Paint
+  /** What covers it, where that moves with it: the mesh under there is never seen, so it is left
+   *  out. Only over a head, whose hair and hat turn with the skull. */
+  under?: Field
   /** Only at full detail (the coarse build folds these into `skin`). */
   nearOnly?: boolean
   farOnly?: boolean
@@ -1007,12 +1026,15 @@ export function shapeFigure(spec: FigureSpec): Shape {
   const hoseTopOf = (l: Layer) => kneeY + l.length * (hipY - kneeY)
   const hose = feet.find((l) => l.type === 'stockings')
   const hoseTop = hose ? hoseTopOf(hose) - margin : -1
+  const hipRx = Math.max(0.122 * u * W * hipMul, hipX + 0.066 * u * W) + 0.01 * u
   const hidden = (x: number, yy: number) => {
     const ax = Math.abs(x)
     if (yy < shoeTop) return true
     if (yy < hoseTop && ax < armX - 0.01 * u) return true
     if (yy > legFrom && yy < legTo && ax < armX - 0.01 * u) return true
-    if (ax < armX - 0.005 * u) return yy > torsoFrom && yy < torsoTo
+    // Below the waist the body reaches past the armpits, short of where the hands hang.
+    if (ax < armX - 0.005 * u || (yy < waistY + 0.03 * u && ax < hipRx + 0.015 * u))
+      return yy > torsoFrom && yy < torsoTo
     return yy > armFrom && yy < shoulderY - 0.03 * u
   }
   const skinBody: Field = (x, yy, z) => {
@@ -1042,7 +1064,6 @@ export function shapeFigure(spec: FigureSpec): Shape {
   const feetF = program(footPrims)
   const pelvisF = program(pelvisPrims)
   const zc = -0.005 * u
-  const hipRx = Math.max(0.122 * u * W * hipMul, hipX + 0.066 * u * W) + 0.01 * u
   const hipRz = 0.095 * u * W
   /** A flared elliptical drop from `top` to `hem`, wide enough to clear the thighs. */
   const skirt =
@@ -1054,6 +1075,12 @@ export function shapeFigure(spec: FigureSpec): Shape {
       const d = (len(x / rx, (z - zc) / rz) - 1) * Math.min(rx, rz)
       return Math.max(d, yy - top, hem - yy)
     }
+  /** Half the width and depth of such a drop at its hem, with room for its folds. */
+  const skirtReach = (top: number, hem: number, off: number, flare: number): [number, number] => {
+    const t = Math.max(0, top - hem)
+    const room = off + 0.02 * u
+    return [hipRx + t * flare + room, hipRz + t * flare * 0.8 + room - zc]
+  }
   // Drawn cloth hangs in a few broad folds, not a crumple.
   const crumple = drawn ? 0.45 : 1
   const folds = (x: number, yy: number, z: number, amp: number) =>
@@ -1083,6 +1110,8 @@ export function shapeFigure(spec: FigureSpec): Shape {
     sigma: number
     below?: PartDef['below']
     flat: boolean
+    /** Half the width and depth it needs, where that is more than the body's own box. */
+    reach?: [number, number]
   } => {
     const off = l.offset * u
     const knit = l.material === 'knit'
@@ -1157,7 +1186,15 @@ export function shapeFigure(spec: FigureSpec): Shape {
         if (quilted)
           d -= (0.5 + 0.5 * Math.cos(((yy - hem) / (0.052 * u)) * Math.PI * 2)) * 0.0055 * u
         if (l.sleeves === 'none') d = smax(d, -armHole(x, yy, z), 0.006 * u)
-        d = smax(d, (inArm ? sleeve : long ? hipY : hem) - yy, 0.003 * u)
+        const low = long ? hipY : hem
+        d = smax(d, (inArm ? sleeve : low) - yy, 0.003 * u)
+        // A belly or hips can be wider than the armpits, and are not a sleeve to be cut off.
+        const bare = l.sleeves === 'none'
+        if (inArm && (bare || yy < shoulderY - 0.1 * u)) {
+          let side = smax(torsoF(x, yy, z) - ease, low - yy, 0.003 * u)
+          if (bare) side = smax(side, -armHole(x, yy, z), 0.006 * u)
+          d = Math.min(d, side)
+        }
         if (drop) d = smin(d, drop(x, yy, z) + folds(x, yy, z, 0.006), 0.03 * u)
         // neckline
         d = smax(d, -(len(x, (z + 0.01 * u) * 1.15) - (neckR + 0.014 * u + off)), 0.008 * u)
@@ -1176,7 +1213,7 @@ export function shapeFigure(spec: FigureSpec): Shape {
           d = Math.max(d, Math.abs(x) - 0.105 * u * W, 0.02 * u - z, yy - (shoulderY - 0.06 * u))
         return d
       }
-      const y0 = (long ? hem : Math.min(hem, inArmMin(l))) - 0.02 * u
+      const y0 = Math.min(hem, inArmMin(l)) - 0.02 * u
       // A fold-down collar: a band that flares as it drops, open at the front in a V so its two
       // points lie on the chest. Thin, so it meshes as its own finer part.
       // A hoodie's hood, down: a thick soft rim round the back and sides of the neck, open at the
@@ -1261,6 +1298,7 @@ export function shapeFigure(spec: FigureSpec): Shape {
             }
           : undefined,
         flat: false,
+        reach: long ? skirtReach(hipY + 0.03 * u, hem, off, flare) : undefined,
       }
     }
     if (l.region === 'bottom') {
@@ -1288,6 +1326,7 @@ export function shapeFigure(spec: FigureSpec): Shape {
           weightBy: [...pelvisPrims, ...legPrims.filter((p) => /thigh/.test(BONES[p.bone]))],
           sigma: 0.12 * u,
           flat: false,
+          reach: skirtReach(waistY, hem, off, pleated ? 0.42 : 0.25),
         }
       }
       const end = legEnd(l)
@@ -1382,7 +1421,8 @@ export function shapeFigure(spec: FigureSpec): Shape {
         // a thin band, not a solid disc through the waist
         const d = pelvisF(x, yy, z) - off - 0.002 * u
         return Math.min(
-          Math.max(d, -d - 0.005 * u, Math.abs(yy - by) - 0.011 * u),
+          // Deeper than it looks: the inner face is in the cloth, and a thinner band meshes with holes.
+          Math.max(d, -d - 0.01 * u, Math.abs(yy - by) - 0.011 * u),
           buckle(x, yy, z),
         )
       }
@@ -1423,10 +1463,10 @@ export function shapeFigure(spec: FigureSpec): Shape {
       const t = clamp01((top - yy) / (top - hem))
       const rx = shW + 0.05 * u + t * 0.12 * u
       const rz = 0.11 * u * W + 0.02 * u + t * 0.08 * u
-      const d = Math.abs((len(x / rx, (z + 0.01 * u) / rz) - 1) * Math.min(rx, rz)) - 0.004 * u
-      return (
-        Math.max(d, yy - top, hem - yy, z + 0.035 * u - (top - yy) * 0.05) + folds(x, yy, z, 0.006)
-      )
+      // The folds move the sheet. Added outside the `abs` they would thin it, through in places.
+      const hang = (len(x / rx, (z + 0.01 * u) / rz) - 1) * Math.min(rx, rz)
+      const d = Math.abs(hang + folds(x, yy, z, 0.012) * t) - 0.005 * u
+      return Math.max(d, yy - top, hem - yy, z + 0.035 * u - (top - yy) * 0.05)
     }
     return {
       f,
@@ -1435,6 +1475,7 @@ export function shapeFigure(spec: FigureSpec): Shape {
       weightBy: [...torsoPrims, ...pelvisPrims],
       sigma: 0.06 * u,
       flat: false,
+      reach: [shW + 0.2 * u, 0.11 * u * W + 0.14 * u],
     }
   }
   function inArmMin(l: Layer) {
@@ -1538,20 +1579,15 @@ export function shapeFigure(spec: FigureSpec): Shape {
     const soleY = (thickSole ? 0.027 : 0.013) * u
     const welt = l.type === 'hightops' ? lit(l.trim) : null
     const by = waistY - 0.015 * u
+    const boxX = Math.max(wideX + pad, g.reach?.[0] ?? 0)
+    const boxZ = Math.max(deepZ + pad, g.reach?.[1] ?? 0)
+    const striped = stripes(l)
     parts.push({
       name: `${l.type}#${i}`,
       material: l.material,
       field,
-      ...span(-wideX - pad, wideX + pad, Math.max(-0.01, g.y0), g.y1, -deepZ - pad, deepZ + pad),
-      // The ink line shows every step in an edge, so a drawn garment is meshed a little finer.
-      near:
-        l.material === 'knit' || l.type === 'belt'
-          ? 0.0048
-          : l.region === 'feet'
-            ? 0.005
-            : drawn
-              ? 0.0056
-              : 0.0068,
+      ...span(-boxX, boxX, Math.max(-0.01, g.y0), g.y1, -boxZ, boxZ),
+      near: clothCell(l, striped !== null, drawn),
       far: l.type === 'belt' ? 0.012 : 0.024,
       weightBy: g.weightBy,
       sigma: g.sigma,
@@ -1563,7 +1599,7 @@ export function shapeFigure(spec: FigureSpec): Shape {
           : l.type === 'belt'
             ? (x, yy) =>
                 Math.abs(x) < 0.017 * u && Math.abs(yy - by) < 0.014 * u ? spec.colors.metal : null
-            : (stripes(l) ?? l.color),
+            : (striped ?? l.color),
     })
     parts[parts.length - 1].paint = paintWith(l.color, parts[parts.length - 1].paint)
     if (g.collar) {
@@ -1579,7 +1615,8 @@ export function shapeFigure(spec: FigureSpec): Shape {
           -(hooded ? 0.2 : 0.12) * u,
         ],
         max: [(hooded ? 0.15 : 0.12) * u, neckTop + (g.collarPaint ? 0.06 : 0.02) * u, 0.12 * u],
-        near: hooded ? 0.0035 : 0.0022,
+        // The sheet of a fold-down collar is 7 mm, and tears much past a third of that.
+        near: hooded ? 0.005 : stripes(l) ? 0.003 : 0.0026,
         far: null,
         nearOnly: true,
         weightBy: [...torsoPrims, ...body.filter((p) => p.bone === B('neck'))],
@@ -1592,8 +1629,8 @@ export function shapeFigure(spec: FigureSpec): Shape {
   // ---- hair, brows, beard ----------------------------------------------------------------------
   const headOnly = head.filter((p) => p.bone === B('head'))
   const hairParts = hairFields(spec, E, hu, n, chinY, face)
-  const headBox = (below: number, h0: number) => ({
-    min: [-0.13 * hu, eyeY - below * hu, -0.16 * hu] as V3,
+  const headBox = (below: number, h0: number, back = 0.16) => ({
+    min: [-0.13 * hu, eyeY - below * hu, -back * hu] as V3,
     max: [0.13 * hu, eyeY + h0 * hu, 0.15 * hu] as V3,
   })
   if (hairParts.hair) {
@@ -1612,8 +1649,8 @@ export function shapeFigure(spec: FigureSpec): Shape {
             min: [-0.2 * hu, eyeY - reach * hu, -0.24 * hu] as V3,
             max: [0.2 * hu, eyeY + 0.25 * hu, 0.16 * hu] as V3,
           }
-        : headBox(long ? (spec.hair === 'braid' ? 0.75 : 0.5) : 0.12, 0.2)),
-      near: 0.0034,
+        : headBox(long ? (spec.hair === 'braid' ? 0.75 : 0.5) : 0.12, 0.2, long ? 0.24 : 0.16)),
+      near: 0.0042,
       far: 0.012,
       weightBy: long
         ? [...headOnly, ...body.filter((p) => /neck|chest/.test(BONES[p.bone]))]
@@ -1678,7 +1715,8 @@ export function shapeFigure(spec: FigureSpec): Shape {
       field: hat,
       min: [-0.27 * hu, eyeY - 0.2 * hu, -0.27 * hu],
       max: [0.27 * hu, eyeY + (spec.hat === 'chef' ? 0.32 : 0.26) * hu, 0.27 * hu],
-      near: 0.0045,
+      // Brims and hoods are thin sheets with an edge on show.
+      near: /straw|brim|hood/.test(spec.hat) ? 0.0045 : 0.0064,
       far: 0.014,
       weightBy:
         spec.hat === 'hood' ? [...headOnly, ...body.filter((p) => p.bone === B('neck'))] : headOnly,
@@ -1686,6 +1724,16 @@ export function shapeFigure(spec: FigureSpec): Shape {
       paint: spec.colors.hat,
     })
   }
+
+  // Above the eyes everything rides the head bone alone. Lower down, long hair swings.
+  const coveredBy = (fields: (Field | null)[]): Field | undefined => {
+    const over = fields.filter((f) => f !== null)
+    if (!over.length) return undefined
+    return (x, yy, z) =>
+      yy < eyeY + 0.02 * hu ? 1 : Math.min(...over.map((f) => f(x, yy, z))) + 0.007 * hu
+  }
+  const hairPart = parts.find((p) => p.name === 'hair')
+  if (hairPart) hairPart.under = coveredBy([hat])
 
   // ---- bag ---------------------------------------------------------------------------------------
   if (spec.accessories.includes('bag')) {
@@ -1710,7 +1758,7 @@ export function shapeFigure(spec: FigureSpec): Shape {
       name: 'bag',
       material: 'leather',
       field: f,
-      ...span(-wideX - 0.06 * u, wideX, hipY - 0.1 * u, neckTop, -deepZ, deepZ),
+      ...span(-wideX - 0.06 * u, wideX, hipY - 0.1 * u, neckTop + 0.06 * u, -deepZ, deepZ),
       near: 0.0055,
       far: 0.016,
       weightBy: [...torsoPrims, ...pelvisPrims],
@@ -1770,7 +1818,7 @@ export function shapeFigure(spec: FigureSpec): Shape {
       field: f,
       min: [-0.11 * hu, eyeY - 0.15 * hu, 0],
       max: [0.11 * hu, eyeY + 0.01 * hu, 0.13 * hu],
-      near: 0.0026,
+      near: 0.0034,
       far: 0.008,
       weightBy: headOnly,
       sigma: 0.02 * u,
@@ -1789,7 +1837,7 @@ export function shapeFigure(spec: FigureSpec): Shape {
       field: f,
       min: [-0.15 * hu, eyeY - 0.06 * hu, -0.04 * hu],
       max: [0.15 * hu, eyeY + 0.06 * hu, 0.16 * hu],
-      near: 0.0026,
+      near: 0.0034,
       far: 0.008,
       weightBy: headOnly,
       sigma: 0.02 * u,
@@ -1817,7 +1865,7 @@ export function shapeFigure(spec: FigureSpec): Shape {
       name: 'backpack',
       material: 'leather',
       field: f,
-      ...span(-0.13 * u, 0.13 * u, by - 0.14 * u, neckTop + 0.02 * u, back - 0.06 * u, deepZ),
+      ...span(-0.13 * u, 0.13 * u, by - 0.14 * u, neckTop + 0.06 * u, back - 0.06 * u, deepZ),
       near: 0.0055,
       far: 0.016,
       weightBy: torsoPrims,
@@ -1837,7 +1885,7 @@ export function shapeFigure(spec: FigureSpec): Shape {
       material: 'skin',
       field: skinBody,
       ...span(-wideX - pad, wideX + pad, -0.01, neckCut + 0.01 * u, -deepZ, deepZ),
-      near: 0.0085,
+      near: 0.01,
       far: null,
       weightBy: anatomy,
       sigma: 0.016 * u,
@@ -1848,9 +1896,10 @@ export function shapeFigure(spec: FigureSpec): Shape {
       name: 'head',
       material: 'skin',
       field: skinHead,
-      ...headBox(0.116 + spec.face.chin + 0.07, 0.14),
-      near: 0.0024,
+      ...headBox(0.116 + spec.face.chin + 0.07, 0.17),
+      near: 0.0026,
       far: null,
+      under: coveredBy([hairParts.hair, hat]),
       weightBy: anatomy,
       sigma: 0.016 * u,
       paint: endPaint,
@@ -1861,7 +1910,7 @@ export function shapeFigure(spec: FigureSpec): Shape {
       material: 'skin',
       field: skinHands,
       ...span(-wideX - pad, wideX + pad, wristY - 0.2 * u, wristCut + 0.01 * u, -0.1 * u, 0.1 * u),
-      near: 0.0022,
+      near: 0.0027,
       far: null,
       weightBy: anatomy,
       sigma: 0.016 * u,
