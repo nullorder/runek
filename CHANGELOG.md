@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/nullorder/runek/compare/v0.20.0...HEAD)
 
+### Changed
+
+- `Person` builds its figures in workers, so a crowd gets its detail much
+  sooner: in the docs library the last close-up figure is in 9 s after
+  navigation instead of 32, and on a machine a quarter as fast every figure
+  is standing after 5 s instead of more than a minute. There's nothing to
+  set up: the worker is part of the component's source, and Vite, webpack 5
+  and Next bundle it. It uses one to three workers depending on the machine,
+  and fewer while frames are slow. Without workers (an old browser, a content
+  policy that blocks them) figures are built on the main thread as before.
+
 ## [0.20.0](https://github.com/nullorder/runek/compare/v0.19.1...v0.20.0) - 2026-12-18
 
 ### Added

@@ -18,7 +18,8 @@ import {
   type Texture,
 } from 'three'
 import { linear } from './build'
-import { LIT_GAIN, type MaterialKind } from './spec'
+import { LIT_GAIN } from './lit'
+import type { MaterialKind } from './spec'
 
 const SKIN_DIFFUSE =
   'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseContribution );'

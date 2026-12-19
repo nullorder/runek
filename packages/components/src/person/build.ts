@@ -1,9 +1,10 @@
 // Turn a FigureSpec into mesh data: each part meshed, skin-weighted, and painted (base color,
 // baked occlusion, skin tint). A generator, so the scheduler can spread it over frames. Output is
 // plain typed arrays, shareable between every figure with the same spec.
+import { LIT, LIT_GAIN } from './lit'
 import { clamp01, type Field, lattice, len, noise3, type Prim, surfaceNets, type V3 } from './sdf'
 import { BONES, type PartDef, type Shape, shapeFigure } from './shape'
-import { type FigureSpec, LIT, LIT_GAIN, type MaterialKind } from './spec'
+import type { FigureSpec, MaterialKind } from './spec'
 
 export type Lod = 'near' | 'far'
 

@@ -25,7 +25,7 @@ script-src 'self' 'wasm-unsafe-eval' blob:;
 connect-src 'self' data:;
 ```
 
-`worker-src` falls back to `script-src`, so it needs nothing unless your policy sets it, in which case add `blob:` there too. Nothing else is fetched for text, whatever it says: `Sign` sets troika's default font to a face built in code that draws a box for anything the world's fonts lack, so troika never looks a character up on its CDN. If your app draws its own drei `<Text>` before any `Sign` loads, do the same first: `configureTextBuilder({ defaultFontURL: lastResortFont() })` from `troika-three-text` and `@runek/core`. `img-src` and `font-src` need nothing: no component loads an image or a CSS font. Development servers usually want more than this (inline scripts for hot reload), which is between you and your bundler.
+`worker-src` falls back to `script-src`, so it needs nothing unless your policy sets it, in which case add `blob:` there too, and `'self'` for the workers that build `Person` figures (without it they're built on the main thread, only slower). Nothing else is fetched for text, whatever it says: `Sign` sets troika's default font to a face built in code that draws a box for anything the world's fonts lack, so troika never looks a character up on its CDN. If your app draws its own drei `<Text>` before any `Sign` loads, do the same first: `configureTextBuilder({ defaultFontURL: lastResortFont() })` from `troika-three-text` and `@runek/core`. `img-src` and `font-src` need nothing: no component loads an image or a CSS font. Development servers usually want more than this (inline scripts for hot reload), which is between you and your bundler.
 
 In Tauri the policy lives in `app.security.csp` in `tauri.conf.json`.
 
@@ -56,6 +56,8 @@ export function RoomPage() {
 The editor ships from its own entry, `@runek/core/editor`, and is the only part that imports `leva`. An app that never mounts `WorldEditor` doesn't need `leva` installed.
 
 ## Builds in a worker
+
+`Person` builds its figures in workers of its own, with nothing to set up: one to three of them, depending on the machine, started by the first figure and stopped when there's nothing left to build. They come with the component's source (`person/build.worker.ts`), and Vite, webpack 5 and Next pick them up. Where workers aren't available the figures are built on the main thread, a few milliseconds at a time. The rest of this section is about streamed worlds.
 
 A world that streams (`"stream": true`, see [worlds as data](/docs/worlds-as-data)) builds the components that export a `build` as you move. Those builds are plain data, so they can run off the main thread. Only your bundler knows where your components live, so the worker module is yours, and two lines long:
 
