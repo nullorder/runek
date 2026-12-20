@@ -21,7 +21,7 @@ import { Player } from './runek/Player'
 ## What it sets up
 
 - A `<Canvas>` with shadows and a sensible default camera.
-- A default **light rig** (ambient + a shadow-casting sun). Turn it off with `lights={false}` to supply your own — e.g. `<LightRig>`.
+- A default **light rig** (ambient + a shadow-casting sun). Turn it off with `lights={false}` to supply your own — e.g. `<LightRig>`, or [an HDR image](/docs/embedding-a-world#light-from-an-hdr-image).
 - A Rapier `<Physics>` world. Every component registers its colliders here.
 - `KeyboardControls` so `<Player>` (and your own input) work out of the box.
 

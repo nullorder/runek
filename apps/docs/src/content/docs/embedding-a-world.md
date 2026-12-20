@@ -1,6 +1,6 @@
 ---
 title: Embedding a world in an app
-summary: Host a world beside ordinary UI, in a browser or a desktop webview. Content security policy, lazy loading, input that yields to the page, pausing, and figures driven by app state.
+summary: Host a world beside ordinary UI, in a browser or a desktop webview. Content security policy, lazy loading, input that yields to the page, pausing, figures driven by app state, and HDR lighting and models of your own.
 category: guide
 order: 22
 ---
@@ -317,6 +317,74 @@ import { WebGPURenderer } from 'three/webgpu'
 WebGPU applies the renderer's tone mapping to the whole frame, unlit surfaces included, where WebGL leaves a material with `toneMapped: false` alone. Under R3F's default ACES, glowing and unlit surfaces (water, screens, neon) read a little darker in the shadows and softer in the highlights; set `toneMapping` to `NoToneMapping` on the renderer if you need them identical.
 
 A component of your own that writes a shader can do the same: pick the material with `useNodeRenderer()` and load the node half with `lazyModule()`, both from `@runek/core` (see `Lake` and `nodes/water.ts`).
+
+## Light from an HDR image
+
+Components never need an image, but your app can bring one to light the world. Children of `<World>` render inside its canvas, so drei's `<Environment>` works as it does in any React Three Fiber scene:
+
+```tsx
+import { Environment } from '@react-three/drei'
+import { Suspense } from 'react'
+import { LightRig } from './runek/LightRig'
+
+<World lights={false}>
+  <Suspense fallback={null}>
+    <Environment files="/studio.hdr" environmentIntensity={0.8} />
+  </Suspense>
+  <LightRig ambient={0} skyColor="#000" groundColor="#000" />
+  {/* … */}
+</World>
+```
+
+- **Keep the `<Suspense>`.** Without one of its own, a file that is still loading holds back the whole world, and the canvas stays blank until it arrives. With it the world shows at once and the light follows.
+- **Turn off the fill light.** The image replaces it, and both together wash the scene out. `LightRig` has two: `ambient`, and a sky and ground light that black `skyColor` and `groundColor` switch off. Its sun stays, which is where the shadows come from. The default lights have a fill you can't turn off, hence `lights={false}`.
+- **Host the file yourself.** drei's `preset`s load from a CDN.
+
+Most surfaces take the light and reflect it, polished floors and wet roads included. The ones that draw light in their own way don't: `Sky`, the water of `Lake` and `Ocean`, and a `Person` with `style="punk"`, which is black without a sun or a lamp. `background` on `<Environment>` draws the image as the sky, in place of `Sky`. The image doesn't follow the world's `time`, so a world with a day and night needs to change `environmentIntensity`, or the file, itself.
+
+## Your own models
+
+A world file names components, and `registry` says what each name is, so a component of your own sits beside Runek's. It can draw anything, a glTF model included:
+
+```tsx
+import { useGLTF } from '@react-three/drei'
+import { CuboidCollider, RigidBody } from '@react-three/rapier'
+import { WorldRenderer, type WorldComponentProps } from '@runek/core'
+import { Suspense, useMemo } from 'react'
+import { registry } from './runek/registry'
+
+function Model({ position, rotation }: WorldComponentProps) {
+  const { scene } = useGLTF('/car.glb', false) // false: no Draco decoder from a CDN
+  const car = useMemo(() => {
+    const copy = scene.clone() // one object can only be in one place
+    copy.traverse((part) => {
+      part.castShadow = true
+      part.receiveShadow = true
+    })
+    return copy
+  }, [scene])
+  return (
+    <RigidBody type="fixed" colliders={false} position={position} rotation={rotation}>
+      <CuboidCollider args={[0.9, 0.7, 2]} position={[0, 0.7, 0]} />
+      <primitive object={car} />
+    </RigidBody>
+  )
+}
+
+const Car = (props: WorldComponentProps) => (
+  <Suspense fallback={null}>
+    <Model {...props} />
+  </Suspense>
+)
+
+const components = { ...registry, Car } // once, not on every render
+
+<WorldRenderer data={world} registry={components} />
+```
+
+`{ "type": "Car", "props": { "position": [4, 0, 0] } }` now places one. Use the name of a Runek component instead (`{ ...registry, Crate: Car }`) and yours draws wherever the world has that one. `<Environment>` goes into a world file the same way, as a component of your own with no `position`, which also keeps it mounted when the world streams.
+
+`runek validate` warns that it doesn't know your component, and passes. A model with a skeleton needs `clone` from `three/examples/jsm/utils/SkeletonUtils.js` in place of `scene.clone()`; to move it with the poses a `Person` uses, see [Your own animation](#your-own-animation).
 
 ## Actions near a figure
 
