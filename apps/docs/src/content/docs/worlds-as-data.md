@@ -111,6 +111,8 @@ const world = parseWorld(await (await fetch('/my.world.json')).text())
 <WorldRenderer data={world} registry={registry} />
 ```
 
+Add components of your own by spreading the registry: `{ ...registry, Car }` lets a world file say `"type": "Car"`. See [Your own models](/docs/embedding-a-world#your-own-models).
+
 Two node types resolve without a component behind them:
 
 - **Composites** — a registry entry can be a data arrangement instead of code (`House`, `Room`). The renderer expands the arrangement in place, inside a group carrying the node's `position`/`rotation`; an instance `seed` re-rolls unpinned children deterministically. See [the building kit](/docs/building-kit).
