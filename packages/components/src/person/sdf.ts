@@ -222,8 +222,9 @@ export interface Raw {
 const SLICE = 384
 
 /**
- * Narrow-band surface nets. A coarse pass keeps only blocks near the surface; their fine cells
- * are sampled lazily. Each vertex starts at its cell centre and is projected onto the surface
+ * Narrow-band surface nets. A coarse pass keeps only blocks near the surface, and the blocks the
+ * surface runs on into from those (a field blended and cut from others can overstate how far away
+ * it is, and a block passed over is a slit in the mesh); their fine cells are sampled lazily. Each vertex starts at its cell centre and is projected onto the surface
  * along the gradient, so the mesh follows the true isosurface instead of the voxel staircase.
  * Yields every few hundred cells; the return value is the mesh.
  */
@@ -254,20 +255,60 @@ export function* surfaceNets(
   const H = h * block
   const reach = H * 0.9 + h * 2
   const cells: number[] = []
+  const bx = Math.ceil((nx - 1) / block)
+  const by = Math.ceil((ny - 1) / block)
+  const bz = Math.ceil((nz - 1) / block)
+  const kept = new Uint8Array(bx * by * bz)
+  const blocks: number[] = []
+  const keep = (bi: number, bj: number, bk: number) => {
+    if (bi < 0 || bj < 0 || bk < 0 || bi >= bx || bj >= by || bk >= bz) return
+    const key = bi + bx * (bj + by * bk)
+    if (kept[key]) return
+    kept[key] = 1
+    blocks.push(bi, bj, bk)
+  }
   let work = 0
-  for (let bk = 0; bk * block < nz - 1; bk++)
-    for (let bj = 0; bj * block < ny - 1; bj++)
-      for (let bi = 0; bi * block < nx - 1; bi++) {
+  for (let bk = 0; bk < bz; bk++)
+    for (let bj = 0; bj < by; bj++)
+      for (let bi = 0; bi < bx; bi++) {
         if (++work % SLICE === 0) yield
         const cx = min[0] + (bi + 0.5) * H
         const cy = min[1] + (bj + 0.5) * H
         const cz = min[2] + (bk + 0.5) * H
-        if (Math.abs(f(cx, cy, cz)) > reach) continue
-        for (let k = bk * block; k < Math.min((bk + 1) * block, nz - 1); k++)
-          for (let j = bj * block; j < Math.min((bj + 1) * block, ny - 1); j++)
-            for (let i = bi * block; i < Math.min((bi + 1) * block, nx - 1); i++)
-              cells.push(i, j, k)
+        if (Math.abs(f(cx, cy, cz)) <= reach) keep(bi, bj, bk)
       }
+  /** Whether the surface crosses the side of a block that lies in the plane `axis` = `at`. */
+  const crosses = (axis: number, at: number, u0: number, u1: number, v0: number, v1: number) => {
+    let first: boolean | null = null
+    for (let v = v0; v <= v1; v++)
+      for (let u = u0; u <= u1; u++) {
+        const d = axis === 0 ? val(at, u, v) : axis === 1 ? val(u, at, v) : val(u, v, at)
+        if (first === null) first = d < 0
+        else if (first !== d < 0) return true
+      }
+    return false
+  }
+  // `blocks` grows while this runs.
+  for (let b = 0; b < blocks.length; b += 3) {
+    if ((b / 3) % 8 === 0) yield
+    const bi = blocks[b]
+    const bj = blocks[b + 1]
+    const bk = blocks[b + 2]
+    const i0 = bi * block
+    const j0 = bj * block
+    const k0 = bk * block
+    const i1 = Math.min(i0 + block, nx - 1)
+    const j1 = Math.min(j0 + block, ny - 1)
+    const k1 = Math.min(k0 + block, nz - 1)
+    for (let k = k0; k < k1; k++)
+      for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) cells.push(i, j, k)
+    if (crosses(0, i0, j0, j1, k0, k1)) keep(bi - 1, bj, bk)
+    if (crosses(0, i1, j0, j1, k0, k1)) keep(bi + 1, bj, bk)
+    if (crosses(1, j0, i0, i1, k0, k1)) keep(bi, bj - 1, bk)
+    if (crosses(1, j1, i0, i1, k0, k1)) keep(bi, bj + 1, bk)
+    if (crosses(2, k0, i0, i1, j0, j1)) keep(bi, bj, bk - 1)
+    if (crosses(2, k1, i0, i1, j0, j1)) keep(bi, bj, bk + 1)
+  }
 
   // Vertex: the mean of the cell's edge crossings (from cached samples), then one step along
   // the sampled gradient onto the true surface. Normals come from the faces afterwards, so
