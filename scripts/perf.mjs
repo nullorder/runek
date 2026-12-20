@@ -337,6 +337,23 @@ const WINDOW_STATS = (from) => `(() => {
     allocs: P.allocs, firstDraw: P.firstDraw }
 })()`
 
+// When the figures last changed their meshes, in seconds since navigation, and how long ago that
+// was: a `Person` stands coarse first and is swapped for a detailed one as each build arrives.
+const WATCH_FIGURES = `(() => {
+  const w = (window.__perfFigures = { vertices: 0, at: 0 })
+  setInterval(() => {
+    let vertices = 0
+    window.__runekPerf.get().scene.traverse((o) => {
+      if (o.isSkinnedMesh) vertices += o.geometry.attributes.position.count
+    })
+    if (vertices !== w.vertices) Object.assign(w, { vertices, at: performance.now() })
+  }, 250)
+})()`
+const FIGURES = `({ at: window.__perfFigures.at / 1000, vertices: window.__perfFigures.vertices,
+  quiet: (performance.now() - window.__perfFigures.at) / 1000 })`
+/** With no change for this long, in seconds, every figure is in. */
+const FIGURES_QUIET = 5
+
 const GPU_NAME = `(() => {
   const gl = document.createElement('canvas').getContext('webgl2')
   const info = gl?.getExtension('WEBGL_debug_renderer_info')
@@ -355,6 +372,7 @@ async function measure(base, scenario, dpr) {
       await sleep(200)
     }
     await b.evaluate('window.__perfFrames.hook(window.__runekPerf.get())')
+    if (!software) await b.evaluate(WATCH_FIGURES)
     await sleep(SETTLE_MS)
     // Static batching settles over a few scans; on a slow (software) renderer that takes longer,
     // so wait until the batches stop changing before measuring.
@@ -364,6 +382,16 @@ async function measure(base, scenario, dpr) {
       const now = await b.evaluate(BATCH_STATS)
       quiet = now === last ? quiet + 1 : 0
       last = now
+    }
+    // Detailed figures cast more shadows than coarse ones, so measure once they are all in. Not in
+    // software: rendering starves the builds there, and the budget covers either state.
+    let figures = null
+    if (!software) {
+      figures = await b.evaluate(FIGURES)
+      for (let i = 0; i < 60 && figures.quiet < FIGURES_QUIET; i++) {
+        await sleep(500)
+        figures = await b.evaluate(FIGURES)
+      }
     }
     if (scenario.turn) {
       await b.click(WIDTH / 2, HEIGHT / 2)
@@ -387,7 +415,7 @@ async function measure(base, scenario, dpr) {
     if (scenario.turn) await b.key('keyUp')
     const w = await b.evaluate(WINDOW_STATS(from))
     const gpu = await b.evaluate(GPU_NAME)
-    return { ...w, allocs: w.allocs - allocsBefore, ...scene, browser, gpu }
+    return { ...w, allocs: w.allocs - allocsBefore, ...scene, figures, browser, gpu }
   } finally {
     await b.close()
   }
@@ -443,6 +471,12 @@ async function measureAll(at) {
         `${minFps !== undefined ? `  (min ${minFps}${slow ? (timing ? ' ✗' : ', not enforced') : ''})` : ''}`,
     )
     console.log(`         ${cells.join('  ')}`)
+    if (scenario.name === 'spawn' && r.figures) {
+      const { at, vertices } = r.figures
+      console.log(
+        `         figures all detailed ${at.toFixed(1)} s after navigation, ${Math.round(vertices / 1000)}k vertices`,
+      )
+    }
   }
   return results
 }

@@ -576,14 +576,6 @@ const OUTFITS: Record<PersonOutfit, Array<PersonGarment & { slot?: Slot }>> = {
 /** What street clothes are trimmed in when nothing says otherwise: lamp colors, one to a figure. */
 export const TRIM_COLORS = ['#ffa64d', '#ff6418', '#39ff88', '#b967ff', '#f4f6fb'] as const
 
-/**
- * A paint that starts with this mark shines by its own light: `build.ts` writes it into the
- * vertex colors `LIT_GAIN` times over, and the drawn material reads anything that bright as a
- * light instead of a surface. Only drawn figures have lit paint. The rest wear it as plain color.
- */
-export const LIT = '!'
-export const LIT_GAIN = 8
-
 export type GarmentRegion = 'top' | 'bottom' | 'feet' | 'extra'
 export type MaterialKind = 'skin' | 'cloth' | 'knit' | 'denim' | 'leather' | 'hair'
 

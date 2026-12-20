@@ -1,5 +1,6 @@
 // A FigureSpec as signed-distance fields: the anatomy (tagged primitives on a skeleton), and every
 // layer over it (clothes, hair, hats, accessories) as offsets of or shells around the body field.
+import { LIT } from './lit'
 import {
   box,
   clamp01,
@@ -19,7 +20,7 @@ import {
   type Underlayer,
   type V3,
 } from './sdf'
-import { type FigureSpec, type Layer, LIT, type MaterialKind } from './spec'
+import type { FigureSpec, Layer, MaterialKind } from './spec'
 
 export const BONES = [
   'root',

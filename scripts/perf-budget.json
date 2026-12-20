@@ -1,43 +1,43 @@
 {
-  "$comment": "Per-frame ceilings for the docs library world, checked by scripts/perf.mjs (`just perf`, and CI on pull requests). draws counts a frame's draw calls without shadow passes and shadowDraws one shadow pass's: shadow maps redraw on a timer, so a per-frame total would move with the frame rate. Counts are about 15% over the higher of what main measures on a GPU and in CI's software renderer, so a regression shows up before it ships. Lower them when cost comes down; raise one only with a reason in the PR. minFps is enforced only with --timing (a real GPU).",
+  "$comment": "Per-frame ceilings for the docs library world, checked by scripts/perf.mjs (`just perf`, and CI on pull requests). draws counts a frame's draw calls without shadow passes and shadowDraws one shadow pass's: shadow maps redraw on a timer, so a per-frame total would move with the frame rate. Counts are about 15% over the higher of what main measures on a GPU and in CI's software renderer, so a regression shows up before it ships. Lower them when cost comes down; raise one only with a reason in the PR. Counted with every figure in detail (a detailed `Person` casts about five more shadows than a coarse one). minFps is enforced only with --timing (a real GPU).",
   "scenarios": {
     "spawn": {
-      "draws": 540,
-      "shadowDraws": 540,
+      "draws": 610,
+      "shadowDraws": 565,
       "scenePasses": 2,
       "shadowPasses": 1,
       "lights": 10,
-      "casters": 500,
+      "casters": 575,
       "materials": 570,
       "allocs": 10
     },
     "gallery": {
-      "draws": 1010,
-      "shadowDraws": 540,
+      "draws": 1060,
+      "shadowDraws": 565,
       "scenePasses": 2,
       "shadowPasses": 1,
       "lights": 10,
-      "casters": 500,
+      "casters": 575,
       "materials": 570,
       "allocs": 10
     },
     "turn": {
       "draws": 880,
-      "shadowDraws": 540,
+      "shadowDraws": 565,
       "scenePasses": 2,
       "shadowPasses": 1,
       "lights": 10,
-      "casters": 500,
+      "casters": 575,
       "materials": 570,
       "allocs": 10
     },
     "back": {
-      "draws": 70,
-      "shadowDraws": 130,
+      "draws": 75,
+      "shadowDraws": 170,
       "scenePasses": 2,
       "shadowPasses": 1,
       "lights": 10,
-      "casters": 140,
+      "casters": 175,
       "materials": 110,
       "allocs": 10
     }
