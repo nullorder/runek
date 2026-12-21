@@ -2395,6 +2395,27 @@
         "kind": "pourover",
         "length": 0.9
       }
+    },
+    {
+      "name": "vehicle",
+      "title": "Vehicle",
+      "type": "registry:component",
+      "category": "structures",
+      "description": "A parked vehicle: a seeded car, cab or city bus with spoked wheels in arch cut-outs, framed lamps, indicators and glazed window bays. A pure `build` with one cuboid collider, so a streamed world can place hundreds; with `lit` its lenses and cab sign glow at the world's luminance and the light pool lends it one headlamp spot.",
+      "files": [
+        {
+          "path": "packages/components/src/Vehicle.tsx",
+          "target": "Vehicle.tsx"
+        },
+        {
+          "path": "packages/components/src/vehicle",
+          "target": "vehicle"
+        }
+      ],
+      "example": {
+        "kind": "taxi",
+        "lit": true
+      }
     }
   ]
 }

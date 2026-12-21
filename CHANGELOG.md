@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A `Vehicle` component: a parked car, cab or city bus, generated from `kind`,
+  `seed` and an optional `paint` and `livery`. Spoked wheels sit in arch
+  cut-outs, lamps are framed units with indicators, a cab wears a sign and a
+  bus has window bays down each side. It is a pure `build` with one cuboid
+  collider, so a streamed world can place hundreds; with `lit` its lenses, a
+  cab's sign and a bus's windows glow at the world's luminance levels, and the
+  light pool lends it one headlamp spot. Its footprint comes from `bounds`.
+  Body paint names a new `automotive.paint` material slot, so a world can give
+  every vehicle a paint of its own.
 - A `Person` is remembered between visits: built figures are kept in the
   browser (IndexedDB, up to 200 MB), so in the docs library every close-up
   figure is in 1.7 s after navigation the second time, instead of 8. They're
@@ -18,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A component's `build` can read the world's luminance levels as
+  `ctx.luminance` (the same values `useLuminance()` gives its React form), so a
+  built glow is as bright as the world says. Levels at face value key the same
+  build as no levels at all.
 - `Person` builds its figures in workers, so a crowd gets its detail much
   sooner: in the docs library the last close-up figure is in 9 s after
   navigation instead of 32, and on a machine a quarter as fast every figure

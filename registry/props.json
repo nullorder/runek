@@ -10228,6 +10228,71 @@
     "category": "structures",
     "description": "A vending machine against a wall: a matte case and a lit window of goods at the world's screen luminance level. Drawn by the world's shared facade-kit meshes. One cuboid collider."
   },
+  "Vehicle": {
+    "kind": "component",
+    "seeded": true,
+    "doc": "A parked vehicle: a seeded car, cab or city bus, generated from its props with no asset and no\nstate. Wheels sit in arch cut-outs, lamps are framed units, and one cuboid collider covers the\nbody, so a street of them costs what a street of crates does.",
+    "props": {
+      "position": {
+        "type": "vec3",
+        "doc": "Position [x, y, z] in units (1 unit = 1 m, Y-up).",
+        "optional": true,
+        "default": [
+          0,
+          0,
+          0
+        ]
+      },
+      "rotation": {
+        "type": "vec3",
+        "doc": "Euler rotation [x, y, z] in radians.",
+        "optional": true,
+        "default": [
+          0,
+          0,
+          0
+        ]
+      },
+      "kind": {
+        "type": "enum",
+        "options": [
+          "car",
+          "taxi",
+          "bus"
+        ],
+        "doc": "Which vehicle to park: a private car, a cab, or a city bus.",
+        "optional": true,
+        "default": "car"
+      },
+      "paint": {
+        "type": "color",
+        "doc": "Body paint; defaults to the world palette's `metal` slot for a car or cab, and `fabric` for\na bus.",
+        "optional": true,
+        "palette": "metal"
+      },
+      "livery": {
+        "type": "color",
+        "doc": "The second body colour; defaults to the world palette's `accent` slot for a cab's belt and\nroof, and `wall` for a bus's waist stripe.",
+        "optional": true,
+        "palette": "accent"
+      },
+      "lit": {
+        "type": "boolean",
+        "doc": "Lamps on: the lenses glow, a cab's sign and a bus's windows with them, and the world's light\npool lends the vehicle one headlamp spot.",
+        "optional": true,
+        "default": false
+      },
+      "seed": {
+        "type": "number",
+        "doc": "Seed for the deterministic variation: same seed, same vehicle.",
+        "optional": true,
+        "default": 1
+      }
+    },
+    "name": "vehicle",
+    "category": "structures",
+    "description": "A parked vehicle: a seeded car, cab or city bus with spoked wheels in arch cut-outs, framed lamps, indicators and glazed window bays. A pure `build` with one cuboid collider, so a streamed world can place hundreds; with `lit` its lenses and cab sign glow at the world's luminance and the light pool lends it one headlamp spot."
+  },
   "Vent": {
     "kind": "component",
     "seeded": false,
