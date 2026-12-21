@@ -6457,6 +6457,17 @@
         "ambient": {
           "type": "number"
         },
+        "ambientColor": {
+          "type": "string",
+          "examples": [
+            "#7a5a40"
+          ],
+          "description": "Colour of the ambient light, to tint the fill that keeps shadowed faces from going flat black."
+        },
+        "hemisphere": {
+          "type": "number",
+          "description": "Intensity of the hemisphere light. By default it follows the time of day."
+        },
         "skyColor": {
           "type": "string",
           "examples": [
@@ -6479,8 +6490,41 @@
           "type": "number",
           "description": "Half-extent of the shadow camera frustum, in units.",
           "default": 30
+        },
+        "moon": {
+          "$ref": "#/$defs/LightRig.LightRig.moon",
+          "description": "The night's light source. After dark the directional light shines from `direction` (a\nunit vector toward the moon) instead of from the sun below the horizon, at a strength\nthat follows `light` (0 to 1, say by the moon's phase and height). Moonlight keeps its\ntint. By day it does nothing."
         }
       },
+      "additionalProperties": false
+    },
+    "LightRig.LightRig.moon": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "light": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "direction",
+        "light"
+      ],
       "additionalProperties": false
     },
     "props.Lighthouse": {
@@ -10804,6 +10848,11 @@
           ],
           "description": "Background when the sun is below the horizon.",
           "default": "#04060e"
+        },
+        "crossfade": {
+          "type": "number",
+          "description": "Seconds the day dome and the stars take to crossfade when the time of day crosses the\nhorizon. The fade only moves values the sky's materials already read, so nothing is\nrebuilt or recompiled. `0` swaps them in one frame.",
+          "default": 1.5
         }
       },
       "additionalProperties": false

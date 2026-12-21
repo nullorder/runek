@@ -23,16 +23,29 @@ import {
   vec4,
   viewportSize,
 } from 'three/tsl'
-import { MeshBasicNodeMaterial, type Node, Mesh as NodeMesh } from 'three/webgpu'
+import { MeshBasicNodeMaterial, type Node, type NodeMaterial, Mesh as NodeMesh } from 'three/webgpu'
 import { pointQuads } from './portal'
 import { follow } from './uniforms'
 
 type F = Node<'float'>
 
-/** The node (TSL) twin of drei's `Sky`: three's own `SkyMesh`, clouds off, at drei's size. */
-export function skyMesh(scale = 1000) {
+// The stars draw first and the dome over them, so fading the dome brings the stars up. Both come
+// before anything else transparent, as the dome did when it was opaque.
+const STARS_ORDER = -1001
+const SKY_ORDER = -1000
+
+/**
+ * The node (TSL) twin of drei's `Sky`: three's own `SkyMesh`, clouds off, at drei's size. The
+ * dome's opacity follows `dome.value` (1 draws all of it, 0 none), so it can fade over the
+ * stars without the material being rebuilt.
+ */
+export function skyMesh(scale = 1000, dome: { value: number } = { value: 1 }) {
   const sky = new SkyMesh()
   sky.scale.setScalar(scale)
+  const material = sky.material as NodeMaterial
+  material.transparent = true
+  material.opacityNode = follow<F>(dome)
+  sky.renderOrder = SKY_ORDER
   sky.cloudCoverage.value = 0
   sky.mieCoefficient.value = 0.005
   sky.mieDirectionalG.value = 0.8
@@ -103,6 +116,7 @@ export function starField({
   material.colorNode = vec4(tint, opacity)
   const mesh = new NodeMesh(geometry, material)
   mesh.frustumCulled = false
+  mesh.renderOrder = STARS_ORDER
   return {
     mesh,
     time,
