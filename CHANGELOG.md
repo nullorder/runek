@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `Person`'s skin keeps its warm, wrapped light on three.js r186 and later,
+  which moved the shader line the wrap is spliced into. If a release moves it
+  again, the skin falls back to plain shading and says so once in the console.
 - `Person` clothes have no holes in them. A cape was torn through wherever
   its folds ran, and a belt was a lattice. The back of a robe or a long dress
   was cut off flat, showing the legs, as were long ponytails, some shirt
