@@ -169,7 +169,16 @@ export function Ocean({
   const d = size[1] * unit
   const meshRef = useRef<THREE.Mesh>(null)
 
-  const sea = useMemo(() => resolveWaves(waves, { unit, waveHeight }), [waves, unit, waveHeight])
+  // Each wave fades out of the mesh it is drawn on, read off that mesh's own spacing.
+  const sea = useMemo(
+    () =>
+      resolveWaves(
+        waves,
+        { unit, waveHeight },
+        { half: Math.max(w, d) / 2, segments, warped: follow },
+      ),
+    [waves, unit, waveHeight, w, d, segments, follow],
+  )
   // The sea and the camera's place are read when a swimmer asks, not when this renders.
   const live = useRef<{ sea: SeaWave[]; x: number; z: number }>({ sea, x: 0, z: 0 })
   live.current.sea = sea

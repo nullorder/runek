@@ -3,6 +3,8 @@
 // is below (`GERSTNER_GLSL`); the waves themselves come from the `waves` prop through
 // `resolveWaves`, so one program carries every sea.
 
+import { distanceOfStep, stepAt } from '../nearMesh'
+
 /** One travelling wave of the swell. Speeds are the water's own (deep-water dispersion), so a
  *  wave's `length` is all that sets how fast it runs. */
 export interface OceanWave {
@@ -32,12 +34,44 @@ export const MAX_SLOPE = 0.9
 /** Gravity, m/s², for the waves' own speeds. */
 export const GRAVITY = 9.81
 /**
- * Where the near mesh's vertices stop carrying a wave, as a multiple of its length: below
- * `LOD_NEAR` the grid has ~10 samples per wavelength, and by `LOD_FAR` it is too coarse to draw
- * one at all. Beyond that the geometry stands flat and the per-pixel normal carries the swell.
+ * Samples a wavelength at which the near mesh starts to fade a wave out of its vertices, and at
+ * which it has gone: six is the usual floor for drawing a wave, and below 2.5 the grid aliases it.
+ * Past the fade the geometry stands flat and the per-pixel normal carries the swell.
  */
-export const LOD_NEAR = 8
-export const LOD_FAR = 14
+export const LOD_NEAR_SAMPLES = 6
+export const LOD_FAR_SAMPLES = 2.5
+
+/** The near mesh a sea is drawn on, in metres: half its wider side, its quads per side, and
+ *  whether its vertices are warped toward the camera (`follow`) or evenly spaced (pinned). */
+export interface SeaGrid {
+  half: number
+  segments: number
+  warped: boolean
+}
+
+/** A fade window past every vertex: the wave is never faded. */
+const CARRIED = { near: 1e9, far: 2e9 }
+/** A fade window before every vertex: the wave is faded everywhere. */
+const DROPPED = { near: -2, far: -1 }
+
+/**
+ * Where, in metres from the camera, the near mesh fades a wave of `length` metres out, read off
+ * the spacing the grid really has (`nearMesh.ts`) rather than off the wave alone.
+ */
+export function fadeWindow(length: number, { half, segments, warped }: SeaGrid) {
+  const fine = length / LOD_NEAR_SAMPLES
+  const coarse = length / LOD_FAR_SAMPLES
+  if (!warped) {
+    // Evenly spaced: the spacing is the same at every distance, so a wave is carried everywhere or
+    // nowhere. The middle of the window decides, where a warped grid has it at half strength.
+    return (2 * half) / segments <= (fine + coarse) / 2 ? CARRIED : DROPPED
+  }
+  // Six samples a wavelength even at the rim: the wave stays in the geometry all the way out.
+  if (stepAt(1, half, segments) <= fine) return CARRIED
+  const near = distanceOfStep(fine, half, segments)
+  // `distanceOfStep` stops at the centre and at the rim; keep the window open for the smoothstep.
+  return { near, far: Math.max(distanceOfStep(coarse, half, segments), near + 1e-3) }
+}
 
 /**
  * Today's sea, as the travelling waves it always was: the shader's old sum of sine products,
@@ -73,7 +107,8 @@ export interface SeaWave {
   steepness: number
   /** Phase offset, radians. */
   phase: number
-  /** The distances, in metres from the camera, between which the near mesh fades it out. */
+  /** The distances, in metres from the camera, between which the near mesh fades it out
+   *  (`fadeWindow`). */
   near: number
   far: number
 }
@@ -86,11 +121,13 @@ export interface SeaScale {
 
 /**
  * The `waves` prop as the shaders and the surface maths want it: at most `MAX_WAVES` waves, in
- * metres, sorted as given, with every steepness scaled down together if the sum would fold.
+ * metres, sorted as given, with every steepness scaled down together if the sum would fold, and
+ * each faded out of `grid` (by default `Ocean`'s own 400-unit, 160-segment following mesh).
  */
 export function resolveWaves(
   waves: readonly OceanWave[],
   { unit, waveHeight }: SeaScale,
+  grid: SeaGrid = { half: 200 * unit, segments: 160, warped: true },
 ): SeaWave[] {
   const sea: SeaWave[] = []
   for (const wave of waves.slice(0, MAX_WAVES)) {
@@ -107,8 +144,7 @@ export function resolveWaves(
       amplitude,
       steepness: Math.min(1, Math.max(0, wave.steepness ?? DEFAULT_STEEPNESS)),
       phase: wave.phase ?? 0,
-      near: LOD_NEAR * length,
-      far: LOD_FAR * length,
+      ...fadeWindow(length, grid),
     })
   }
   const slope = sea.reduce((sum, wave) => sum + wave.steepness * wave.amplitude * wave.k, 0)
@@ -133,7 +169,7 @@ const wavePhase = (wave: SeaWave, qx: number, qz: number, t: number) =>
 
 /**
  * How much of a wave the near mesh's vertices carry `dist` metres from the camera: 1 close in,
- * 0 past `LOD_FAR` lengths. Shading and the water body carry the whole sum (`Infinity`).
+ * 0 where the grid is too coarse for it. Shading and the water body carry the whole sum (`Infinity`).
  */
 export function lodWeight(wave: SeaWave, dist: number): number {
   if (!Number.isFinite(dist)) return 1

@@ -1,7 +1,7 @@
 import type { BufferAttribute } from 'three'
 import { describe, expect, it } from 'vitest'
 import { distanceOfStep, stepAt, WARP, warp, warpedPlane } from './nearMesh'
-import { LOD_FAR, LOD_NEAR } from './surfaces/gerstner'
+import { LOD_FAR_SAMPLES, LOD_NEAR_SAMPLES, lodWeight, resolveWaves } from './surfaces/gerstner'
 
 /** `Ocean`'s default patch: 400 units a side in 160 steps, which is what the warp has to beat. */
 const SIZE: [number, number] = [400, 400]
@@ -61,20 +61,47 @@ describe('the warp', () => {
   })
 
   it('gives the swell’s LOD window the spacing its rule assumes', () => {
-    // A wave fades between LOD_NEAR and LOD_FAR of its own lengths: by the far end the grid must be
-    // too coarse to draw it, and at the near end fine enough to. Six samples a wavelength is the
-    // usual floor; the window keeps at least that where a wave is still carried.
-    for (const length of [5, 12, 49.36537, 110.21436]) {
-      const near = distanceOfStep(length / 6, HALF, SEGMENTS)
-      expect(near).toBeGreaterThan(0)
-      expect(LOD_NEAR * length).toBeGreaterThan(near)
-      const far = distanceOfStep(length / 2.5, HALF, SEGMENTS)
-      expect(LOD_FAR * length).toBeGreaterThan(far)
+    // A wave starts to fade by the time the grid is down to six samples a wavelength, and is gone
+    // by the time it is down to 2.5: never later, on any size or segment count.
+    for (const [half, segments] of [
+      [HALF, SEGMENTS],
+      [HALF, 64],
+      [400, SEGMENTS],
+    ] as const) {
+      for (const length of [5, 9, 12, 49.36537, 110.21436]) {
+        const [wave] = resolveWaves(
+          [{ length, direction: 0, amplitude: 0.1 }],
+          { unit: 1, waveHeight: 1 },
+          {
+            half,
+            segments,
+            warped: true,
+          },
+        )
+        const near = distanceOfStep(length / LOD_NEAR_SAMPLES, half, segments)
+        const far = distanceOfStep(length / LOD_FAR_SAMPLES, half, segments)
+        if (stepAt(1, half, segments) <= length / LOD_NEAR_SAMPLES) {
+          expect(lodWeight(wave, half * Math.SQRT2), `${length} m on ${half}/${segments}`).toBe(1)
+          continue
+        }
+        expect(wave.near).toBeLessThanOrEqual(near + 1e-9)
+        expect(lodWeight(wave, far + 1e-6), `${length} m on ${half}/${segments}`).toBe(0)
+      }
     }
-    // The default sea's two swell lengths are carried out to the rim: nothing fades in a 200 m patch.
-    for (const length of [110.21436, 49.36537]) {
-      expect(LOD_NEAR * length).toBeGreaterThan(HALF)
+    // The default sea's swells are carried out to the rim of the default patch; only its 49 m chop
+    // fades, ~144 m out, under the haze.
+    for (const length of [110.21436, 100.30333]) {
+      const [wave] = resolveWaves([{ length, direction: 0, amplitude: 0.25 }], {
+        unit: 1,
+        waveHeight: 1,
+      })
+      expect(lodWeight(wave, HALF * Math.SQRT2)).toBe(1)
     }
+    const [chop] = resolveWaves([{ length: 49.36537, direction: 0, amplitude: 0.125 }], {
+      unit: 1,
+      waveHeight: 1,
+    })
+    expect(chop.near).toBeGreaterThan(140)
   })
 })
 

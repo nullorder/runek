@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { distanceOfStep, stepAt, WARP } from '../nearMesh'
 import {
   DEFAULT_WAVES,
   displacedAt,
@@ -7,6 +8,8 @@ import {
   heightAt,
   INVERSE_TOLERANCE,
   inverseAt,
+  LOD_FAR_SAMPLES,
+  LOD_NEAR_SAMPLES,
   lodWeight,
   MAX_SLOPE,
   MAX_WAVES,
@@ -170,13 +173,15 @@ describe('resolving the `waves` prop', () => {
     expect(resolved.map((wave) => wave.amplitude)).toEqual(many.slice(0, MAX_WAVES).map(() => 0.1))
   })
 
-  it('fades a wave out of the near mesh between 8 and 14 of its own lengths', () => {
+  it('fades a wave out of the near mesh where its grid gets too coarse to carry it', () => {
+    // The default mesh, 400 m a side in 160 steps, for a 5-unit wave at unit 2: 10 m long.
     const [wave] = resolveWaves([{ length: 5, direction: 0, amplitude: 0.2 }], {
       unit: 2,
       waveHeight: 1,
     })
-    expect(wave.near).toBeCloseTo(8 * 10, 12)
-    expect(wave.far).toBeCloseTo(14 * 10, 12)
+    const half = 400
+    expect(wave.near).toBeCloseTo(distanceOfStep(10 / LOD_NEAR_SAMPLES, half, 160), 9)
+    expect(wave.far).toBeCloseTo(distanceOfStep(10 / LOD_FAR_SAMPLES, half, 160), 9)
     expect(lodWeight(wave, 0)).toBe(1)
     expect(lodWeight(wave, wave.near)).toBe(1)
     expect(lodWeight(wave, wave.far)).toBe(0)
@@ -190,6 +195,51 @@ describe('resolving the `waves` prop', () => {
     }
     // The fade is a smoothstep: half way along, it is half way down.
     expect(lodWeight(wave, (wave.near + wave.far) / 2)).toBeCloseTo(0.5, 12)
+  })
+
+  it('has a short wave gone from the default mesh before its grid drops below 2.5 samples a wavelength', () => {
+    // A 9 m wave: the default mesh's vertices are 1.5 m apart ~24 m out and 3.6 m ~62 m out.
+    const [wave] = resolveWaves([{ length: 9, direction: 0, amplitude: 0.2 }], {
+      unit: 1,
+      waveHeight: 1,
+    })
+    const step = (metres: number) =>
+      stepAt(Math.log(1 + (metres * (Math.exp(WARP) - 1)) / 200) / WARP, 200, 160)
+    expect(step(wave.near)).toBeCloseTo(9 / LOD_NEAR_SAMPLES, 6)
+    expect(step(wave.far)).toBeCloseTo(9 / LOD_FAR_SAMPLES, 6)
+    expect(lodWeight(wave, 78)).toBe(0)
+  })
+
+  it('reads the fade off the mesh it is given: fewer segments fade a wave sooner', () => {
+    const waves = [{ length: 49.36537, direction: 0, amplitude: 0.2 }]
+    const scale = { unit: 1, waveHeight: 1 }
+    const [fine] = resolveWaves(waves, scale, { half: 200, segments: 160, warped: true })
+    const [coarse] = resolveWaves(waves, scale, { half: 200, segments: 64, warped: true })
+    expect(coarse.near).toBeLessThan(fine.near)
+    expect(coarse.near).toBeCloseTo(distanceOfStep(49.36537 / LOD_NEAR_SAMPLES, 200, 64), 9)
+    expect(lodWeight(coarse, 150)).toBe(0)
+  })
+
+  it('never fades a wave the grid carries out to its rim', () => {
+    const [swell] = resolveWaves([{ length: 110.21436, direction: 0, amplitude: 0.25 }], {
+      unit: 1,
+      waveHeight: 1,
+    })
+    // At the rim of the default mesh the vertices are ~11.4 m apart: six a wavelength and more.
+    expect(stepAt(1, 200, 160)).toBeLessThan(110.21436 / LOD_NEAR_SAMPLES)
+    for (const dist of [0, 150, 200, 200 * Math.SQRT2]) expect(lodWeight(swell, dist)).toBe(1)
+  })
+
+  it('carries a wave everywhere or nowhere on a pinned ocean, whose grid is evenly spaced', () => {
+    // 400 m in 160 steps: a vertex every 2.5 m, at the camera as at the rim.
+    const grid = { half: 200, segments: 160, warped: false }
+    const scale = { unit: 1, waveHeight: 1 }
+    const [held] = resolveWaves([{ length: 20, direction: 0, amplitude: 0.2 }], scale, grid)
+    const [lost] = resolveWaves([{ length: 5, direction: 0, amplitude: 0.2 }], scale, grid)
+    for (const dist of [0, 10, 100, 280]) {
+      expect(lodWeight(held, dist)).toBe(1)
+      expect(lodWeight(lost, dist)).toBe(0)
+    }
   })
 })
 
