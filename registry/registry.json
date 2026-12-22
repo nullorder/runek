@@ -911,6 +911,10 @@
         {
           "path": "packages/components/src/Bush.tsx",
           "target": "Bush.tsx"
+        },
+        {
+          "path": "packages/components/src/foliage.ts",
+          "target": "foliage.ts"
         }
       ]
     },
@@ -937,6 +941,10 @@
         {
           "path": "packages/components/src/Hedge.tsx",
           "target": "Hedge.tsx"
+        },
+        {
+          "path": "packages/components/src/foliage.ts",
+          "target": "foliage.ts"
         }
       ]
     },

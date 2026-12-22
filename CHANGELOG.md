@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `Bush` and `Hedge` draw their foliage as one mesh each instead of one per
+  blob or tuft, with the shades in vertex colours, so the world's static
+  batcher merges neighbouring plants that share a look into one draw. A
+  bush looks the same. A hedge's tufts now receive shadows and take the
+  world's `foliage` material, as a bush's blobs already did, so the two
+  can share a batch.
 - `Person` builds its figures in workers, so a crowd gets its detail much
   sooner: in the docs library the last close-up figure is in 9 s after
   navigation instead of 32, and on a machine a quarter as fast every figure
