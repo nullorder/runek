@@ -9464,7 +9464,7 @@
       "additionalProperties": false
     },
     "props.Road": {
-      "description": "A paved street: a flat stone deck with low kerbs, draped on the ground like Path; decorative (no collider).",
+      "description": "A paved street: a flat stone deck with low kerbs, draped on the ground like Path, with optional lane markings, concrete joints and tyre-polished wear; decorative (no collider).",
       "type": "object",
       "properties": {
         "length": {
@@ -9494,6 +9494,29 @@
         "wet": {
           "type": "number",
           "description": "How wet the deck is, 0 (dry, the default) to 1 (standing water): it darkens and reflects\nthe street, through the world's shared mirror for its height.",
+          "default": 0
+        },
+        "lanes": {
+          "type": "number",
+          "description": "Lanes marked on the deck, 0 (none, the default) or more: a solid edge line inside each kerb\nand a dashed line between lanes, a lane's width being the deck's width over this.",
+          "default": 0
+        },
+        "paint": {
+          "type": "string",
+          "examples": [
+            "#7a5a40"
+          ],
+          "description": "The lane and edge paint; defaults to a worn off-white.",
+          "default": "#ece6da"
+        },
+        "joints": {
+          "type": "number",
+          "description": "A concrete panel's length in units, 0 (none, the default): transverse joints across the\ndeck, a shade and a slight wander a panel, and a longitudinal joint along each lane line.",
+          "default": 0
+        },
+        "wear": {
+          "type": "number",
+          "description": "How worn the deck is, 0 (as laid, the default) to 1 (neglected): tyre-polished wheel paths\nin each lane, oil between them, and chipped, faded markings, all moved by `seed`.",
           "default": 0
         },
         "position": {
@@ -9542,7 +9565,8 @@
         },
         "seed": {
           "type": "number",
-          "description": "Accepted for the component contract; this component has no seeded variation yet."
+          "description": "Seed for the deterministic variation: same seed, same result.",
+          "default": 0
         }
       },
       "additionalProperties": false
