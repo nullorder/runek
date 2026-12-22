@@ -21,13 +21,31 @@ import { linear } from './build'
 import { LIT_GAIN } from './lit'
 import type { MaterialKind } from './spec'
 
-const SKIN_DIFFUSE =
-  'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseContribution );'
+// This much of the line is the same in three.js r184 through r187, so the patch swaps the light
+// alone and keeps whatever energy term the release appends.
+const SKIN_TARGET = 'reflectedLight.directDiffuse += irradiance *'
+
+const SKIN_WRAP = `vec3 wrapW = vec3( 0.45, 0.2, 0.12 );
+         vec3 wrapNL = clamp( ( vec3( dot( geometryNormal, directLight.direction ) ) + wrapW ) / ( 1.0 + wrapW ), 0.0, 1.0 );
+         reflectedLight.directDiffuse += wrapNL * directLight.color *`
+
+/**
+ * The chunk with skin's wrap lighting spliced into its direct diffuse term, or null when the term
+ * is gone (a release renamed it) and there is nothing to splice into.
+ */
+export function patchSkinDiffuse(chunk: string) {
+  const at = chunk.indexOf(SKIN_TARGET)
+  if (at < 0) return null
+  return chunk.slice(0, at) + SKIN_WRAP + chunk.slice(at + SKIN_TARGET.length)
+}
+
+let warnedSkin = false
 
 /**
  * Skin: sheen for the fine fuzz, and a red-shifted wrap on the direct diffuse term as a cheap
  * stand-in for subsurface scattering (light bleeds past the terminator, warmer as it goes).
- * If a three.js release renames the patched line, the skin falls back to plain physical shading.
+ * If a three.js release renames the patched line, the skin falls back to plain physical shading and
+ * says so once.
  */
 function skin() {
   const m = new MeshPhysicalMaterial({
@@ -40,16 +58,19 @@ function skin() {
   })
   m.customProgramCacheKey = () => 'runek-person-skin'
   m.onBeforeCompile = (shader) => {
-    const chunk = ShaderChunk.lights_physical_pars_fragment
-    if (!chunk.includes(SKIN_DIFFUSE)) return
+    const chunk = patchSkinDiffuse(ShaderChunk.lights_physical_pars_fragment)
+    if (chunk === null) {
+      if (!warnedSkin) {
+        warnedSkin = true
+        console.warn(
+          'Runek: Person skin has no wrap lighting (three.js moved the line it patches).',
+        )
+      }
+      return
+    }
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_physical_pars_fragment>',
-      chunk.replace(
-        SKIN_DIFFUSE,
-        `vec3 wrapW = vec3( 0.45, 0.2, 0.12 );
-         vec3 wrapNL = clamp( ( vec3( dot( geometryNormal, directLight.direction ) ) + wrapW ) / ( 1.0 + wrapW ), 0.0, 1.0 );
-         reflectedLight.directDiffuse += wrapNL * directLight.color * BRDF_Lambert( material.diffuseContribution );`,
-      ),
+      chunk,
     )
   }
   return m
