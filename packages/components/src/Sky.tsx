@@ -67,7 +67,7 @@ export function Sky({
       {dark && <color attach="background" args={[nightColor]} />}
       {nodes ? (
         <>
-          <NodeStars nodes={nodes} />
+          <NodeStars nodes={nodes} dome={dome} />
           <NodeSky
             nodes={nodes}
             sun={position}
@@ -78,7 +78,7 @@ export function Sky({
         </>
       ) : (
         <>
-          <StarDome />
+          <StarDome dome={dome} />
           <WebGLSky sun={position} turbidity={turbidity} rayleigh={rayleigh} dome={dome} />
         </>
       )}
@@ -140,13 +140,20 @@ export function ownDomeMaterial(shared: ShaderMaterial): ShaderMaterial {
   return own
 }
 
-/** How much of the dome draws over what is behind it, 0 to 1: a blend constant, not a recompile. */
+/**
+ * How much of the dome draws over what is behind it, 0 to 1: a blend constant, not a recompile.
+ * Whole, the dome draws with the opaque objects, so a refractive material still sees the sky
+ * behind it (three's transmission pass draws only those); it is transparent only to fade. Its
+ * blending is custom either way, so switching passes changes no program.
+ */
 export function setDomeShare(material: ShaderMaterial, share: number): void {
   material.blendAlpha = share
+  material.transparent = share < 1
 }
 
 // The stars draw first and the dome over them, before anything else transparent: fading the dome
-// brings the stars up, and the sea, clouds and glows still draw over both.
+// brings the stars up, and the sea, clouds and glows still draw over both. A whole dome draws with
+// the opaque objects, so the stars are hidden while it is: they would draw over it otherwise.
 const STARS_ORDER = -1001
 const SKY_ORDER = -1000
 
@@ -180,17 +187,22 @@ function WebGLSky({
   }, [dome])
   useFrame(() => {
     const own = material.current
-    if (own && own.blendAlpha !== dome.value) setDomeShare(own, dome.value)
+    if (own && (own.blendAlpha !== dome.value || own.transparent !== dome.value < 1)) {
+      setDomeShare(own, dome.value)
+    }
   })
   return <DreiSky ref={ref} sunPosition={sun} turbidity={turbidity} rayleigh={rayleigh} />
 }
 
-function StarDome() {
+function StarDome({ dome }: { dome: { value: number } }) {
   const ref = useRef<Points>(null)
   // drei's Stars takes no render order of its own.
   useLayoutEffect(() => {
     if (ref.current) ref.current.renderOrder = STARS_ORDER
   }, [])
+  useFrame(() => {
+    if (ref.current) ref.current.visible = dome.value < 1
+  })
   return (
     <Stars
       ref={ref}
@@ -220,13 +232,16 @@ function NodeSky({
 }) {
   const sky = useMemo(() => nodes.skyMesh(1000, dome), [nodes, dome])
   useEffect(() => () => (sky.material as { dispose(): void }).dispose(), [sky])
+  useFrame(() => {
+    if (dome) nodes.syncDome(sky, dome.value)
+  })
   sky.turbidity.value = turbidity
   sky.rayleigh.value = rayleigh
   sky.sunPosition.value.set(...sun)
   return <primitive object={sky} />
 }
 
-function NodeStars({ nodes }: { nodes: SkyNodes }) {
+function NodeStars({ nodes, dome }: { nodes: SkyNodes; dome: { value: number } }) {
   const stars = useMemo(
     () => nodes.starField({ radius: 80, depth: 50, count: 2500, factor: 4, fade: true }),
     [nodes],
@@ -234,6 +249,7 @@ function NodeStars({ nodes }: { nodes: SkyNodes }) {
   useEffect(() => () => stars.dispose(), [stars])
   useFrame(({ clock }) => {
     stars.time.value = clock.elapsedTime * 0.4
+    stars.mesh.visible = dome.value < 1
   })
   return <primitive object={stars.mesh} />
 }

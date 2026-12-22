@@ -30,7 +30,7 @@ import { follow } from './uniforms'
 type F = Node<'float'>
 
 // The stars draw first and the dome over them, so fading the dome brings the stars up. Both come
-// before anything else transparent, as the dome did when it was opaque.
+// before anything else transparent; a whole dome draws with the opaque objects instead.
 const STARS_ORDER = -1001
 const SKY_ORDER = -1000
 
@@ -43,13 +43,26 @@ export function skyMesh(scale = 1000, dome: { value: number } = { value: 1 }) {
   const sky = new SkyMesh()
   sky.scale.setScalar(scale)
   const material = sky.material as NodeMaterial
-  material.transparent = true
   material.opacityNode = follow<F>(dome)
+  syncDome(sky, dome.value)
   sky.renderOrder = SKY_ORDER
   sky.cloudCoverage.value = 0
   sky.mieCoefficient.value = 0.005
   sky.mieDirectionalG.value = 0.8
   return sky
+}
+
+/**
+ * Puts the dome in the pass its share needs: opaque while it is whole, so a refractive material
+ * still sees the sky behind it (the transmission pass draws only the opaque objects), and
+ * transparent only to fade over the stars. Changed only when the share crosses 1.
+ */
+export function syncDome(sky: Mesh, share: number): void {
+  const material = sky.material as NodeMaterial
+  const transparent = share < 1
+  if (material.transparent === transparent) return
+  material.transparent = transparent
+  material.needsUpdate = true
 }
 
 export interface StarField {

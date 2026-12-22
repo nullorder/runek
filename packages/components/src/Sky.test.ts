@@ -6,7 +6,7 @@ import {
   ShaderMaterial,
 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { skyMesh } from './nodes/sky'
+import { skyMesh, syncDome } from './nodes/sky'
 import { crossfadeStep, nightShare, ownDomeMaterial, setDomeShare } from './Sky'
 
 describe('crossfadeStep', () => {
@@ -67,17 +67,48 @@ describe('the day dome while the time of day moves', () => {
     expect(own.version).toBe(version)
     expect(own.fragmentShader).toBe(fragmentShader)
   })
+
+  it('stays opaque while it is whole, so refraction still sees the sky, and fades transparent', () => {
+    // three's transmission pass draws only the background and the opaque objects into the buffer
+    // a refractive material samples: a day dome in the transparent pass would leave glass skyless.
+    const own = ownDomeMaterial(shared)
+    const { version } = own
+    setDomeShare(own, 1)
+    expect(own.transparent).toBe(false)
+    for (const share of [0.6, 0.2, 0]) {
+      setDomeShare(own, share)
+      expect(own.transparent).toBe(true)
+    }
+    setDomeShare(own, 1)
+    expect(own.transparent).toBe(false)
+    // CustomBlending either way, so switching passes changes no program.
+    expect(own.blending).toBe(CustomBlending)
+    expect(own.version).toBe(version)
+  })
 })
 
 describe('the node (WebGPU) dome', () => {
   it('fades through an opacity node it already has, not a rebuilt material', () => {
     const dome = { value: 1 }
     const sky = skyMesh(1000, dome)
-    const material = sky.material as { transparent: boolean; opacityNode: unknown }
-    expect(material.transparent).toBe(true)
+    const material = sky.material as { opacityNode: unknown }
     expect(material.opacityNode).toBeTruthy()
     const before = sky.material
     dome.value = 0.3
+    syncDome(sky, dome.value)
     expect(sky.material).toBe(before)
+  })
+
+  it('stays opaque while it is whole, and goes transparent only to fade', () => {
+    const dome = { value: 1 }
+    const sky = skyMesh(1000, dome)
+    const material = sky.material as { transparent: boolean }
+    expect(material.transparent).toBe(false)
+    for (const share of [0.6, 0]) {
+      syncDome(sky, share)
+      expect(material.transparent).toBe(true)
+    }
+    syncDome(sky, 1)
+    expect(material.transparent).toBe(false)
   })
 })
