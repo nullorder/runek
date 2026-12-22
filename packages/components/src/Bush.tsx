@@ -1,6 +1,6 @@
-import { rng, useMaterials, useWorld, type Vec3 } from '@runek/core'
-import { useMemo } from 'react'
-import * as THREE from 'three'
+import { useMaterial, useWorld, type Vec3 } from '@runek/core'
+import { useEffect, useMemo } from 'react'
+import { bushBlobs, FOLIAGE_LOOK, foliageGeometry } from './foliage'
 
 export interface BushProps {
   position?: Vec3
@@ -14,14 +14,10 @@ export interface BushProps {
   seed?: number
 }
 
-interface Blob {
-  pos: Vec3
-  r: number
-  color: string
-}
-
 /** A clustered shrub of overlapping foliage blobs: the mid-height density between
- *  Grass and Trees. Soft, so decorative (no collider). */
+ *  Grass and Trees. Soft, so decorative (no collider). Every blob shares one mesh, one
+ *  material and one look, with the shades riding in the geometry, so the world's batcher can
+ *  merge it with its neighbours. */
 export function Bush({
   position = [0, 0, 0],
   rotation = [0, 0, 0],
@@ -32,41 +28,20 @@ export function Bush({
 }: BushProps) {
   const { unit, palette } = useWorld()
   const foliage = color ?? palette.foliage
-  const R = radius * unit
 
-  const items = useMemo<Blob[]>(() => {
-    const next = rng(seed)
-    const base = new THREE.Color(foliage)
-    const tint = new THREE.Color()
-    return Array.from({ length: blobs }, () => {
-      const br = R * (0.45 + next() * 0.4)
-      const a = next() * Math.PI * 2
-      const rad = next() * R * 0.5
-      const shade = 0.8 + next() * 0.4
-      return {
-        pos: [Math.cos(a) * rad, br * 0.7 + next() * R * 0.3, Math.sin(a) * rad] as Vec3,
-        r: br,
-        color: tint.copy(base).multiplyScalar(shade).getStyle(),
-      }
-    })
-  }, [R, blobs, foliage, seed])
-  const materials = useMaterials(
-    items.map((b) => ({ slot: 'foliage', color: b.color, flatShading: true, roughness: 0.95 })),
+  const blobList = useMemo(
+    () => bushBlobs({ radius, blobs, unit, seed }),
+    [radius, blobs, unit, seed],
   )
+  const geometry = useMemo(() => foliageGeometry(blobList, foliage), [blobList, foliage])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  const material = useMaterial(FOLIAGE_LOOK)
 
   return (
     <group position={position} rotation={rotation}>
-      {items.map((b, i) => (
-        <mesh
-          key={`blob-${b.pos[0].toFixed(3)}:${b.pos[1].toFixed(3)}`}
-          material={materials[i]}
-          castShadow
-          receiveShadow
-          position={b.pos}
-        >
-          <icosahedronGeometry args={[b.r, 0]} />
-        </mesh>
-      ))}
+      {blobList.length > 0 && (
+        <mesh geometry={geometry} material={material} castShadow receiveShadow />
+      )}
     </group>
   )
 }

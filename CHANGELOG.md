@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the Gerstner horizontal shift before it reads the height, and fades each
   wave where the near mesh does, so a `Player` or a `Person` no longer floats
   off a crest or sinks into one.
+- `Bush` and `Hedge` draw their foliage as one mesh each instead of one per
+  blob or tuft, with the shades in vertex colours, so the world's static
+  batcher merges neighbouring plants that share a look into one draw. A
+  bush looks the same. A hedge's tufts now receive shadows and take the
+  world's `foliage` material, as a bush's blobs already did, so the two
+  can share a batch.
 - `Person` builds its figures in workers, so a crowd gets its detail much
   sooner: in the docs library the last close-up figure is in 9 s after
   navigation instead of 32, and on a machine a quarter as fast every figure
@@ -49,6 +55,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `Person`'s skin keeps its warm, wrapped light on three.js r186 and later,
+  which moved the shader line the wrap is spliced into. If a release moves it
+  again, the skin falls back to plain shading and says so once in the console.
 - `Person` clothes have no holes in them. A cape was torn through wherever
   its folds ran, and a belt was a lattice. The back of a robe or a long dress
   was cut off flat, showing the legs, as were long ponytails, some shirt
