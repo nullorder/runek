@@ -278,7 +278,7 @@ float roadH = 0.0;
     diffuseColor.rgb *= 1.0 - 0.3 * joint;
     jointCut = ( 1.0 - smoothstep( 0.0, max( 0.014, foot * 2.5 ), toJoint ) ) * ( 1.0 - smoothstep( 0.03, 0.15, foot ) );
   }
-  if ( uRoadLanes > 1.0 ) {
+  if ( uRoadJoints > 0.0 && uRoadLanes > 1.0 ) {
     laneCut = roadBand( abs( laneU - floor( laneU + 0.5 ) ) * lw, 0.0, ${f(STREET.laneJoint)}, fw.x ) * interior;
     diffuseColor.rgb *= 1.0 - 0.35 * laneCut;
   }

@@ -141,11 +141,11 @@ export function roadNodes(material: MeshStandardNodeMaterial, u: RoadUniforms): 
   const painted = max(edge, onLaneLine.mul(dash)) as F
 
   // Paint wears: faded along its length and chipped back to the deck in runs the seed moves.
-  const wearNoise = noise(sp.mul(vec2(1.3, 6)) as V2, vec2(19, 19).add(seed) as V2)
+  const wearNoise = noise(sp.yx.mul(vec2(1.3, 6)) as V2, vec2(19, 19).add(seed) as V2)
   const chip = smoothstep(
     0.62,
     0.9,
-    noise(sp.mul(vec2(0.5, 2.7)) as V2, vec2(43, 43).add(seed) as V2),
+    noise(sp.yx.mul(vec2(0.5, 2.7)) as V2, vec2(43, 43).add(seed) as V2),
   ).mul(float(1).sub(smoothstep(0.02, 0.1, foot))) as F
   const paint = painted
     .mul(mix(1, float(0.55).add(wearNoise.mul(0.4)), wear))
@@ -172,7 +172,7 @@ export function roadNodes(material: MeshStandardNodeMaterial, u: RoadUniforms): 
   const oil = smoothstep(
     0.6,
     0.92,
-    noise(sp.mul(vec2(0.5, 2.6)) as V2, vec2(31, 31).add(seed) as V2),
+    noise(sp.yx.mul(vec2(0.5, 2.6)) as V2, vec2(31, 31).add(seed) as V2),
   )
     .mul(float(1).sub(smoothstep(0.12, max(lw.mul(0.4), 0.13), abs(across) as F)))
     .mul(float(1).sub(smoothstep(0.05, 0.2, foot)))
@@ -196,7 +196,10 @@ export function roadNodes(material: MeshStandardNodeMaterial, u: RoadUniforms): 
     .sub(smoothstep(0, max(0.014, foot.mul(2.5)), toJoint))
     .mul(float(1).sub(smoothstep(0.03, 0.15, foot)))
     .mul(jointed) as F
-  const laneCut = band(lineX, 0, STREET.laneJoint, fw.x).mul(interior).mul(step(1.5, lanes)) as F
+  const laneCut = band(lineX, 0, STREET.laneJoint, fw.x)
+    .mul(interior)
+    .mul(step(1.5, lanes))
+    .mul(jointed) as F
 
   const gloss = wheel.mul(0.16).add(oil.mul(0.22)) as F
   const tone = mix(float(1), float(0.93).add(h.mul(0.14)), jointed)

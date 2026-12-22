@@ -7,6 +7,7 @@ import {
   laneWidth,
   resolveStreet,
   STREET,
+  STREET_ALBEDO,
   STREET_INCLUDES,
   wheelPaths,
 } from './street'
@@ -151,5 +152,12 @@ describe('the patch', () => {
       'roughnessmap_fragment',
       'normal_fragment_maps',
     ])
+  })
+
+  it('cuts the lane joint only on a jointed road, since the longitudinal joint belongs to joints', () => {
+    const guard = /if \(([^)]*)\)\s*\{\s*laneCut =/.exec(STREET_ALBEDO)
+    if (!guard?.[1]) throw new Error('no guarded lane joint in the patch')
+    expect(guard[1]).toContain('uRoadJoints > 0.0')
+    expect(guard[1]).toContain('uRoadLanes > 1.0')
   })
 })
