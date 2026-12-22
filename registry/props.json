@@ -1270,7 +1270,7 @@
   "Bush": {
     "kind": "component",
     "seeded": true,
-    "doc": "A clustered shrub of overlapping foliage blobs: the mid-height density between\nGrass and Trees. Soft, so decorative (no collider).",
+    "doc": "A clustered shrub of overlapping foliage blobs: the mid-height density between\nGrass and Trees. Soft, so decorative (no collider). Every blob shares one mesh, one\nmaterial and one look, with the shades riding in the geometry, so the world's batcher can\nmerge it with its neighbours.",
     "props": {
       "position": {
         "type": "vec3",
@@ -3970,7 +3970,7 @@
   "Hedge": {
     "kind": "component",
     "seeded": true,
-    "doc": "A trimmed green wall: a solid clipped box dressed with seeded surface tufts.\nIt blocks like a Wall, so it owns a cuboid collider. Fence's vegetation cousin.",
+    "doc": "A trimmed green wall: a solid clipped box dressed with seeded surface tufts.\nIt blocks like a Wall, so it owns a cuboid collider. Fence's vegetation cousin.\nThe tufts share one mesh and one look, with the shades in the geometry, so the world's\nbatcher can merge it with neighbouring hedges and bushes.",
     "props": {
       "position": {
         "type": "vec3",
