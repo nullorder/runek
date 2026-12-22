@@ -180,6 +180,25 @@ describe('Vehicle', { timeout: 20_000 }, () => {
     }
   })
 
+  it('runs the car’s waist strip along its flank, not as a sliver at one point', () => {
+    const built = Vehicle.build({ kind: 'car' }, ctx)
+    const [, , halfLength] = cuboidOf(built).half
+    // The car's flank is 0.86 m out (its spec in vehicle/designs.ts); the strip stands 6 mm proud of it.
+    const flank = 0.86 + 0.006
+    const along: number[] = []
+    for (const part of built.parts) {
+      const position = shapeGeometry(part.shape).getAttribute('position')
+      const at = part.position ?? [0, 0, 0]
+      for (let i = 0; i < position.count; i++) {
+        if (Math.abs(Math.abs(position.getX(i) + at[0]) - flank) < 1e-4) {
+          along.push(position.getZ(i) + at[2])
+        }
+      }
+    }
+    expect(along.length).toBeGreaterThan(0)
+    expect(Math.max(...along) - Math.min(...along)).toBeGreaterThan(2 * halfLength * 0.4)
+  })
+
   it('stays inside its triangle budget, a street of hundreds still cheap', () => {
     const budget = { car: 2700, taxi: 2800, bus: 3000 }
     for (const kind of KINDS) {

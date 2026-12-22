@@ -308,7 +308,7 @@ function privateCar(spec: CarSpec, looks: Looks, seed: number): Design {
   } else {
     bodywork.push(roof, ...pillars)
     for (const x of [half - 0.004, -(half - 0.004)]) {
-      bodywork.push(box(0.02, waist - 0.1, waist - 0.02, (front + back) * 0.42, x, 0.1))
+      bodywork.push(box(0.02, waist - 0.1, waist - 0.02, (front - back) * 0.42, x, 0.1))
     }
   }
 
