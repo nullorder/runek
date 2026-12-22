@@ -5427,7 +5427,7 @@
   "Ocean": {
     "kind": "component",
     "seeded": false,
-    "doc": "Procedural animated ocean (no textures, no collider). It follows the camera horizontally so\nit reads as open sea to the horizon, with world-space swells that stay put as it moves and a\nfog blend that melts the far water into the sky. The surface sits at the world ground\nbaseline by default (CONTRACT §10); an explicit `position` height wins. It is water a\n`Player` or a `Person` swims in, riding the swell that is drawn, and it has an underside: from\nbelow, the sky shows through a bright window overhead.",
+    "doc": "Procedural animated ocean (no textures, no collider). It follows the camera horizontally so\nit reads as open sea to the horizon, with world-space swells that stay put as it moves and a\nfog blend that melts the far water into the sky. The surface sits at the world ground\nbaseline by default (CONTRACT §10); an explicit `position` height wins. Its swell is a sum of\nGerstner waves, drawn as a mesh that is dense under the camera and coarse at its rim while\nthe normal is worked out per pixel, so the whole swell shows to the horizon. It is water a\n`Player` or a `Person` swims in, riding the swell that is drawn, and it has an underside: from\nbelow, the sky shows through a bright window overhead.",
     "props": {
       "position": {
         "type": "vec3",
@@ -5488,18 +5488,62 @@
           40
         ]
       },
+      "waves": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "ref": "OceanWave"
+        },
+        "doc": "The swell, as travelling waves: `length` (crest to crest) and `amplitude` (half the crest to\ntrough) in units, `direction` in degrees in the world's XZ plane (0 runs toward +X, 90\ntoward -Z, as a `rotation` about +Y turns), `steepness` 0..1 (default 0.4) and a `phase` in\nradians (default 0). Speeds come from deep-water dispersion, and at most 8 waves are drawn.\nThe default has the lengths, directions and heights of the sea this component always drew.",
+        "optional": true,
+        "default": [
+          {
+            "length": 110.21436,
+            "direction": -37.87498,
+            "amplitude": 0.25,
+            "phase": 4.71238898038469
+          },
+          {
+            "length": 110.21436,
+            "direction": 37.87498,
+            "amplitude": 0.25,
+            "phase": 4.71238898038469
+          },
+          {
+            "length": 100.30333,
+            "direction": 73.30076,
+            "amplitude": 0.25,
+            "phase": 0
+          },
+          {
+            "length": 100.30333,
+            "direction": -73.30076,
+            "amplitude": 0.25,
+            "phase": 3.141592653589793
+          },
+          {
+            "length": 49.36537,
+            "direction": -45,
+            "amplitude": 0.125,
+            "phase": 4.71238898038469
+          }
+        ]
+      },
       "waveHeight": {
         "type": "number",
+        "doc": "A multiplier on every wave's amplitude (default 0.4).",
         "optional": true,
         "default": 0.4
       },
       "waveSpeed": {
         "type": "number",
+        "doc": "A multiplier on the swell's clock (default 0.6): slows the sea without changing its shape.",
         "optional": true,
         "default": 0.6
       },
       "segments": {
         "type": "number",
+        "doc": "Quads per side of the near mesh (default 160). Its vertices are dense under the camera and\ncoarse at the rim, where the far water is shaded instead.",
         "optional": true,
         "default": 160
       },
@@ -5510,9 +5554,37 @@
         "default": true
       }
     },
+    "defs": {
+      "OceanWave": {
+        "props": {
+          "length": {
+            "type": "number",
+            "doc": "Crest-to-crest length, in units."
+          },
+          "direction": {
+            "type": "number",
+            "doc": "Direction of travel in the world's XZ plane, in degrees: 0 runs toward +X, 90 toward -Z,\nthe way a `rotation` about +Y turns."
+          },
+          "amplitude": {
+            "type": "number",
+            "doc": "Half the crest-to-trough height, in units at `waveHeight` 1."
+          },
+          "steepness": {
+            "type": "number",
+            "doc": "Gerstner steepness, 0..1 (default 0.4): how far a crest leans over the trough beside it.",
+            "optional": true
+          },
+          "phase": {
+            "type": "number",
+            "doc": "Phase offset in radians (default 0), so the crests don't all line up into one wall.",
+            "optional": true
+          }
+        }
+      }
+    },
     "name": "ocean",
     "category": "water",
-    "description": "Camera-following animated-shader ocean that reaches the world fog horizon (no textures); sits at the world ground. A Player or a Person wades in, swims and dives in it, riding the swell that is drawn, and from under it the surface shows the sky's light through a window overhead."
+    "description": "Camera-following animated-shader ocean that reaches the world fog horizon (no textures); sits at the world ground. Its swell is a sum of Gerstner waves you set with `waves`, drawn on a mesh that is dense under the camera with its normal shaded per pixel. A Player or a Person wades in, swims and dives in it, riding the swell that is drawn, and from under it the surface shows the sky's light through a window overhead."
   },
   "OfficeChair": {
     "kind": "component",

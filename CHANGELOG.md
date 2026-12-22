@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Ocean` takes its swell as data: `waves` is a list of travelling waves, each
+  a `length` (crest to crest), a `direction` in degrees across the world, an
+  `amplitude`, and an optional `steepness` and `phase`, at most eight of them.
+  The speeds come from deep-water dispersion, so a wave's length alone sets how
+  fast it runs. The default has today's lengths, directions and heights; it
+  runs about a quarter slower than before, at the speed waves that long run.
 - A `Person` is remembered between visits: built figures are kept in the
   browser (IndexedDB, up to 200 MB), so in the docs library every close-up
   figure is in 1.7 s after navigation the second time, instead of 8. They're
@@ -18,6 +24,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `Ocean`'s surface is a sum of Gerstner waves: each crest leans over the
+  trough beside it, and the normal is the displaced surface's own, worked out
+  per pixel, so the light follows the swell instead of a flat sheet. The water
+  is drawn on a mesh whose vertices are dense under the camera and coarse at
+  the rim, where the per-pixel normal carries the swell instead; short waves
+  fade out of the geometry where the grid can't hold them, so nothing aliases.
+  The old look, colours and underside are unchanged.
+- Swimmers ride the surface that is drawn: `Ocean`'s `WaterBody.swell` undoes
+  the Gerstner horizontal shift before it reads the height, and fades each
+  wave where the near mesh does, so a `Player` or a `Person` no longer floats
+  off a crest or sinks into one.
 - `Person` builds its figures in workers, so a crowd gets its detail much
   sooner: in the docs library the last close-up figure is in 9 s after
   navigation instead of 32, and on a machine a quarter as fast every figure
