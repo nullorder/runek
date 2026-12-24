@@ -2,22 +2,24 @@ import { useFrame } from '@react-three/fiber'
 import { lazyModule, planeWater, useNodeRenderer, useWater, useWorld, type Vec3 } from '@runek/core'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import type { WaterShape } from './nodes/water'
-import { swellAt, UNDERSIDE } from './surfaces/water'
+import { warpedPlane } from './nearMesh'
+import type { WaterLook } from './nodes/water'
+import {
+  DEFAULT_WAVES,
+  GERSTNER_GLSL,
+  GERSTNER_UNIFORMS,
+  heightAt,
+  MAX_WAVES,
+  type OceanWave,
+  resolveWaves,
+  type SeaWave,
+  seaAmplitude,
+} from './surfaces/gerstner'
+import { UNDERSIDE } from './surfaces/water'
 
 // The WebGPU (TSL) twin of the shader below, loaded only under a node renderer.
-const waterNodes = lazyModule(() => import('./nodes/water'))
-const WATER: WaterShape = {
-  freq: [0.045, 0.035, 0.018, 0.06, 0.09],
-  chop: 1.4,
-  eps: 1.5,
-  world: true,
-  sky: 0.5,
-  glint: [80, 0.8],
-  crest: 0.35,
-  alpha: [0.86, 0.14],
-  fog: true,
-}
+const oceanNodes = lazyModule(() => import('./nodes/ocean'))
+const LOOK: WaterLook = { sky: 0.5, glint: [80, 0.8], crest: 0.35, alpha: [0.86, 0.14], fog: true }
 /** How far a camera under the sea sees through it, in units. */
 const CLARITY = 30
 
@@ -35,8 +37,18 @@ export interface OceanProps {
   colorShallow?: string
   /** Direction the sun glint comes from; pair with your Sky's `sunPosition`. */
   sunPosition?: Vec3
+  /** The swell, as travelling waves: `length` (crest to crest) and `amplitude` (half the crest to
+   *  trough) in units, `direction` in degrees in the world's XZ plane (0 runs toward +X, 90
+   *  toward -Z, as a `rotation` about +Y turns), `steepness` 0..1 (default 0.4) and a `phase` in
+   *  radians (default 0). Speeds come from deep-water dispersion, and at most 8 waves are drawn.
+   *  The default has the lengths, directions and heights of the sea this component always drew. */
+  waves?: OceanWave[]
+  /** A multiplier on every wave's amplitude (default 0.4). */
   waveHeight?: number
+  /** A multiplier on the swell's clock (default 0.6): slows the sea without changing its shape. */
   waveSpeed?: number
+  /** Quads per side of the near mesh (default 160). Its vertices are dense under the camera and
+   *  coarse at the rim, where the far water is shaded instead. */
   segments?: number
   /** Track the camera horizontally for an endless sea (default true). Set false to pin it. */
   follow?: boolean
@@ -44,58 +56,64 @@ export interface OceanProps {
 
 const VERTEX = /* glsl */ `
   uniform float uTime;
-  uniform float uWaveHeight;
   uniform float uWaveSpeed;
+  varying vec2 vQ;
   varying vec3 vWorldPos;
-  varying vec3 vNormal;
-  varying float vWave;
 
-  // Long, slow ocean swells (lower frequencies than a Lake's chop).
-  float waveH(vec2 q, float t) {
-    float w1 = sin(q.x * 0.045 + t) * cos(q.y * 0.035 + t * 0.8);
-    float w2 = sin(q.x * 0.018 - t * 0.7) * sin(q.y * 0.06 + t);
-    float w3 = sin((q.x + q.y) * 0.09 + t * 1.4) * 0.25;
-    return (w1 + w2 + w3) * 0.5;
-  }
+  ${GERSTNER_UNIFORMS}
+  ${GERSTNER_GLSL}
 
   void main() {
     float t = uTime * uWaveSpeed;
-    // World-space horizontal coords of the undisplaced vertex, so the swells stay put in the
-    // world even as the mesh follows the camera (no swimming).
-    vec2 wxz = (modelMatrix * vec4(position.x, position.y, 0.0, 1.0)).xz;
-    float h = waveH(wxz, t);
-    vWave = h;
+    // The world XZ of the undisplaced vertex: the parameter point of the swell, which stays put
+    // in the world even as the mesh follows the camera (no swimming).
+    vec2 q = (modelMatrix * vec4(position.x, position.y, 0.0, 1.0)).xz;
+    // Each wave fades out of the vertices where this grid is too coarse to carry it, so the
+    // geometry never aliases; the per-pixel normal below carries the whole swell regardless.
+    float dist = distance(cameraPosition.xz, q);
+    float h = waveLodH(q, t, dist);
 
+    // Gerstner: the surface also leans each crest over the trough beside it. The plane is turned
+    // -90 deg about x, so a world +z shift is a local -y one.
+    vec2 shift = waveShift(q, t, dist);
     vec3 p = position;
-    p.z += h * uWaveHeight;
+    p.x += shift.x;
+    p.y -= shift.y;
+    p.z += h;
 
-    float eps = 1.5;
-    float hx = waveH(wxz + vec2(eps, 0.0), t);
-    float hy = waveH(wxz + vec2(0.0, eps), t);
-    vec3 n = normalize(vec3(-(hx - h) * uWaveHeight / eps, -(hy - h) * uWaveHeight / eps, 1.0));
-    vNormal = normalize(mat3(modelMatrix) * n);
-
+    vQ = q;
     vWorldPos = (modelMatrix * vec4(p, 1.0)).xyz;
     gl_Position = projectionMatrix * viewMatrix * vec4(vWorldPos, 1.0);
   }
 `
 
 const FRAGMENT = /* glsl */ `
+  uniform float uTime;
+  uniform float uWaveSpeed;
+  uniform float uWaveAmplitude;
   uniform vec3 uColorDeep;
   uniform vec3 uColorShallow;
   uniform vec3 uSunDir;
   uniform vec3 uFogColor;
   uniform float uFogNear;
   uniform float uFogFar;
+  varying vec2 vQ;
   varying vec3 vWorldPos;
-  varying vec3 vNormal;
-  varying float vWave;
+
+  ${GERSTNER_UNIFORMS}
+  ${GERSTNER_GLSL}
   ${UNDERSIDE}
+
   void main() {
-    vec3 n = normalize(vNormal);
+    float t = uTime * uWaveSpeed;
+    // The swell at this pixel, from the same sum the near mesh's vertices carry: the analytic
+    // Gerstner normal of the surface's own tangents, whatever the mesh's spacing is here.
+    float h = waveH(vQ, t);
+    vec3 n = waveNormal(vQ, t);
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
 
-    float m = smoothstep(-1.0, 1.0, vWave);
+    // How high the surface stands between a trough and a crest, 0 to 1.
+    float m = smoothstep(-1.0, 1.0, h / max(uWaveAmplitude, 1e-4));
     vec3 col = mix(uColorDeep, uColorShallow, m);
 
     // sky tint at grazing angles
@@ -125,7 +143,9 @@ const FRAGMENT = /* glsl */ `
 /** Procedural animated ocean (no textures, no collider). It follows the camera horizontally so
  *  it reads as open sea to the horizon, with world-space swells that stay put as it moves and a
  *  fog blend that melts the far water into the sky. The surface sits at the world ground
- *  baseline by default (CONTRACT §10); an explicit `position` height wins. It is water a
+ *  baseline by default (CONTRACT §10); an explicit `position` height wins. Its swell is a sum of
+ *  Gerstner waves, drawn as a mesh that is dense under the camera and coarse at its rim while
+ *  the normal is worked out per pixel, so the whole swell shows to the horizon. It is water a
  *  `Player` or a `Person` swims in, riding the swell that is drawn, and it has an underside: from
  *  below, the sky shows through a bright window overhead. */
 export function Ocean({
@@ -135,6 +155,7 @@ export function Ocean({
   colorDeep,
   colorShallow,
   sunPosition = [80, 30, 40],
+  waves = DEFAULT_WAVES,
   waveHeight = 0.4,
   waveSpeed = 0.6,
   segments = 160,
@@ -148,13 +169,31 @@ export function Ocean({
   const d = size[1] * unit
   const meshRef = useRef<THREE.Mesh>(null)
 
+  // Each wave fades out of the mesh it is drawn on, read off that mesh's own spacing.
+  const sea = useMemo(
+    () =>
+      resolveWaves(
+        waves,
+        { unit, waveHeight },
+        { half: Math.max(w, d) / 2, segments, warped: follow },
+      ),
+    [waves, unit, waveHeight, w, d, segments, follow],
+  )
+  // The sea and the camera's place are read when a swimmer asks, not when this renders.
+  const live = useRef<{ sea: SeaWave[]; x: number; z: number }>({ sea, x: 0, z: 0 })
+  live.current.sea = sea
+
   // By its numbers: the default is a new array every render, and new uniforms restart the waves.
   const [sunX, sunY, sunZ] = sunPosition
   const uniforms = useMemo(
     () => ({
       uTime: { value: 0 },
-      uWaveHeight: { value: waveHeight * unit },
       uWaveSpeed: { value: waveSpeed },
+      uWaveDir: { value: Array.from({ length: MAX_WAVES }, () => new THREE.Vector4()) },
+      uWaveAmp: { value: Array.from({ length: MAX_WAVES }, () => new THREE.Vector4()) },
+      uWaveFade: { value: Array.from({ length: MAX_WAVES }, () => new THREE.Vector4()) },
+      uWaveCount: { value: 0 },
+      uWaveAmplitude: { value: 1 },
       uColorDeep: { value: new THREE.Color(deep) },
       uColorShallow: { value: new THREE.Color(shallow) },
       uSunDir: { value: new THREE.Vector3(sunX, sunY, sunZ).normalize() },
@@ -162,15 +201,15 @@ export function Ocean({
       uFogNear: { value: 1e6 },
       uFogFar: { value: 1e7 },
     }),
-    [waveHeight, waveSpeed, deep, shallow, sunX, sunY, sunZ, unit],
+    [waveSpeed, deep, shallow, sunX, sunY, sunZ],
   )
 
   // Built here, not as a `<shaderMaterial>`: react-three-fiber copies the uniforms it is handed
   // into the material, so the clock and the fog range written each frame would never reach it.
-  const nodes = useNodeRenderer() ? waterNodes() : null
+  const nodes = useNodeRenderer() ? oceanNodes() : null
   const material = useMemo(
     () =>
-      nodes?.waterMaterial(uniforms, WATER) ??
+      nodes?.oceanMaterial(uniforms, LOOK) ??
       new THREE.ShaderMaterial({
         uniforms,
         vertexShader: VERTEX,
@@ -184,13 +223,26 @@ export function Ocean({
   )
   useEffect(() => () => material.dispose(), [material])
 
-  // The sea as figures find it: everywhere while it follows the camera, else its own patch.
+  // The near mesh: dense where the camera sees the water, coarse under the haze at the rim.
+  const near = useMemo(
+    () => (follow ? warpedPlane([w, d], segments) : null),
+    [follow, w, d, segments],
+  )
+  useEffect(() => () => near?.dispose(), [near])
+
+  // The sea as figures find it: everywhere while it follows the camera, else its own patch. The
+  // swell is the drawn one, near mesh's LOD fade and all, so a swimmer never floats off it.
   const water = useMemo(
     () =>
       planeWater(() => meshRef.current, follow ? null : [w, d], {
         wave: (_lx, _ly, x, z) =>
-          swellAt(WATER, x, z, uniforms.uTime.value * uniforms.uWaveSpeed.value) *
-          uniforms.uWaveHeight.value,
+          heightAt(
+            live.current.sea,
+            x,
+            z,
+            uniforms.uTime.value * uniforms.uWaveSpeed.value,
+            Math.hypot(x - live.current.x, z - live.current.z),
+          ),
         color: deep,
         clarity: CLARITY * unit,
       }),
@@ -200,6 +252,24 @@ export function Ocean({
 
   useFrame((state, delta) => {
     uniforms.uTime.value += delta
+    live.current.x = state.camera.position.x
+    live.current.z = state.camera.position.z
+    // One program for every sea: the waves are uniform slots, rewritten here rather than baked
+    // into the shader, so changing `waves` never recompiles it. Unused slots are zeroed.
+    const swell = live.current.sea
+    uniforms.uWaveCount.value = swell.length
+    for (let i = 0; i < MAX_WAVES; i++) {
+      const wave = swell[i]
+      uniforms.uWaveDir.value[i].set(wave?.dx ?? 0, wave?.dz ?? 0, wave?.k ?? 0, wave?.omega ?? 0)
+      uniforms.uWaveAmp.value[i].set(
+        wave?.amplitude ?? 0,
+        wave?.steepness ?? 0,
+        wave?.phase ?? 0,
+        0,
+      )
+      uniforms.uWaveFade.value[i].set(wave?.near ?? 0, wave?.far ?? 0, 0, 0)
+    }
+    uniforms.uWaveAmplitude.value = Math.max(seaAmplitude(swell), 1e-4)
     // Mirror the world's distance fog so the ocean horizon matches everything else.
     const fog = state.scene.fog
     if (fog && 'near' in fog) {
@@ -223,7 +293,11 @@ export function Ocean({
       position={[initX, y, initZ]}
       rotation={[-Math.PI / 2 + rotation[0], rotation[1], rotation[2]]}
     >
-      <planeGeometry args={[w, d, segments, segments]} />
+      {near ? (
+        <primitive object={near} attach="geometry" />
+      ) : (
+        <planeGeometry args={[w, d, segments, segments]} />
+      )}
       <primitive object={material} attach="material" />
     </mesh>
   )
