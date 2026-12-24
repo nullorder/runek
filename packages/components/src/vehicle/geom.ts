@@ -514,7 +514,13 @@ export function archStations(
   arches: { z: number; cy: number; r: number }[],
   segs = 5,
 ): Station[] {
-  const all: Station[] = [...stations]
+  // A body station that falls inside an arch is raised over it too, or its floor drops back to the
+  // sill there and leaves a spike of bodywork over the tyre.
+  const all: Station[] = stations.map((s) => {
+    const arch = arches.find((o) => Math.abs(s.z - o.z) < o.r - 0.004)
+    if (!arch) return s
+    return { ...s, y0: Math.max(s.y0, arch.cy + Math.sqrt(arch.r ** 2 - (s.z - arch.z) ** 2)) }
+  })
   for (const arch of arches) {
     for (const side of [1, -1]) {
       const wall = arch.z + side * arch.r
