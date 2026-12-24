@@ -19,6 +19,7 @@ import {
   type SeaWave,
   seaAmplitude,
   seaSlope,
+  writeWaveSlots,
 } from './gerstner'
 import { type Swell, swellAt } from './water'
 
@@ -239,6 +240,53 @@ describe('resolving the `waves` prop', () => {
     for (const dist of [0, 10, 100, 280]) {
       expect(lodWeight(held, dist)).toBe(1)
       expect(lodWeight(lost, dist)).toBe(0)
+    }
+  })
+})
+
+describe('the wave slots the shaders read', () => {
+  const slot = () => {
+    const v = { x: 9, y: 9, z: 9, w: 9 }
+    return Object.assign(v, {
+      set(x: number, y: number, z: number, w: number) {
+        Object.assign(v, { x, y, z, w })
+      },
+    })
+  }
+  const slots = () => ({
+    uWaveDir: { value: Array.from({ length: MAX_WAVES }, slot) },
+    uWaveAmp: { value: Array.from({ length: MAX_WAVES }, slot) },
+    uWaveFade: { value: Array.from({ length: MAX_WAVES }, slot) },
+    uWaveCount: { value: 9 },
+  })
+
+  it('carries each wave in its slot, fade window included', () => {
+    const sea = resolveWaves(DEFAULT_WAVES, { unit: 1, waveHeight: 1 })
+    const u = slots()
+    writeWaveSlots(u, sea)
+    expect(u.uWaveCount.value).toBe(sea.length)
+    sea.forEach((wave, i) => {
+      expect(u.uWaveDir.value[i]).toMatchObject({
+        x: wave.dx,
+        y: wave.dz,
+        z: wave.k,
+        w: wave.omega,
+      })
+      expect(u.uWaveAmp.value[i]).toMatchObject({ x: wave.amplitude, y: wave.steepness })
+      expect(u.uWaveFade.value[i]).toMatchObject({ x: wave.near, y: wave.far })
+    })
+  })
+
+  it('leaves the unused slots still, with a fade smoothstep can evaluate', () => {
+    // The node shader runs every slot, not only the first uWaveCount; smoothstep with equal
+    // edges is undefined, and its distance is 0 right under the camera.
+    const sea = resolveWaves(DEFAULT_WAVES.slice(0, 2), { unit: 1, waveHeight: 1 })
+    const u = slots()
+    writeWaveSlots(u, sea)
+    for (let i = sea.length; i < MAX_WAVES; i++) {
+      expect(u.uWaveAmp.value[i].x, `slot ${i} amplitude`).toBe(0)
+      const fade = u.uWaveFade.value[i]
+      expect(fade.y, `slot ${i} fade`).toBeGreaterThan(fade.x)
     }
   })
 })
