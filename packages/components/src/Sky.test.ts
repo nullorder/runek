@@ -1,13 +1,16 @@
 import {
   BackSide,
+  BufferGeometry,
   ConstantAlphaFactor,
   CustomBlending,
   OneMinusConstantAlphaFactor,
+  OneMinusSrcAlphaFactor,
   ShaderMaterial,
+  SrcAlphaFactor,
 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { skyMesh, syncDome } from './nodes/sky'
-import { crossfadeStep, nightShare, ownDomeMaterial, setDomeShare } from './Sky'
+import { crossfadeStep, nightShare, ownDomeMaterial, setDomeShare, syncStars } from './Sky'
 
 describe('crossfadeStep', () => {
   it('moves toward the target at a rate set by the duration', () => {
@@ -110,5 +113,34 @@ describe('the node (WebGPU) dome', () => {
     }
     syncDome(sky, 1)
     expect(material.transparent).toBe(false)
+  })
+
+  it('blends the same way in both passes, so moving between them rebuilds nothing', () => {
+    // An opaque material with normal blending compiles to another shader; custom blending
+    // with the alpha factors keeps one shader for the whole dome and the fading one.
+    const sky = skyMesh(1000, { value: 1 })
+    const material = sky.material as unknown as ShaderMaterial
+    expect(material.blending).toBe(CustomBlending)
+    expect(material.blendSrc).toBe(SrcAlphaFactor)
+    expect(material.blendDst).toBe(OneMinusSrcAlphaFactor)
+    const { version } = material
+    for (const share of [0.6, 0, 1, 0.2, 1]) syncDome(sky, share)
+    expect(material.version).toBe(version)
+  })
+})
+
+describe('the stars while the dome is whole', () => {
+  it('stay in the scene and draw nothing, so their program is linked before the first dusk', () => {
+    const geometry = new BufferGeometry()
+    for (const [share, count] of [
+      [1, 0],
+      [0.7, Number.POSITIVE_INFINITY],
+      [0, Number.POSITIVE_INFINITY],
+      [1, 0],
+    ] as const) {
+      syncStars(geometry, share)
+      expect(geometry.drawRange.start).toBe(0)
+      expect(geometry.drawRange.count).toBe(count)
+    }
   })
 })

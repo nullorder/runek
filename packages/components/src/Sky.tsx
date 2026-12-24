@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { lazyModule, useNodeRenderer, useSun, type Vec3 } from '@runek/core'
 import { type ComponentRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  type BufferGeometry,
   ConstantAlphaFactor,
   CustomBlending,
   OneMinusConstantAlphaFactor,
@@ -26,8 +27,8 @@ export interface SkyProps {
   nightColor?: string
   /**
    * Seconds the day dome and the stars take to crossfade when the time of day crosses the
-   * horizon. The fade only moves values the sky's materials already read, so nothing is
-   * rebuilt or recompiled. `0` swaps them in one frame.
+   * horizon. The fade only moves values the sky's materials already read, so no material is
+   * rebuilt and no shader recompiled. `0` swaps them in one frame.
    */
   crossfade?: number
 }
@@ -151,6 +152,16 @@ export function setDomeShare(material: ShaderMaterial, share: number): void {
   material.transparent = share < 1
 }
 
+/**
+ * Lets the stars draw only while the dome is not whole, by their draw range: a whole dome covers
+ * them. They stay visible either way, because three skips hidden objects, and a field hidden all
+ * day would have its program linked at the first dusk.
+ */
+export function syncStars(geometry: BufferGeometry, share: number): void {
+  const count = share < 1 ? Number.POSITIVE_INFINITY : 0
+  if (geometry.drawRange.count !== count) geometry.setDrawRange(0, count)
+}
+
 // The stars draw first and the dome over them, before anything else transparent: fading the dome
 // brings the stars up, and the sea, clouds and glows still draw over both. A whole dome draws with
 // the opaque objects, so the stars are hidden while it is: they would draw over it otherwise.
@@ -201,7 +212,7 @@ function StarDome({ dome }: { dome: { value: number } }) {
     if (ref.current) ref.current.renderOrder = STARS_ORDER
   }, [])
   useFrame(() => {
-    if (ref.current) ref.current.visible = dome.value < 1
+    if (ref.current) syncStars(ref.current.geometry, dome.value)
   })
   return (
     <Stars
@@ -249,7 +260,7 @@ function NodeStars({ nodes, dome }: { nodes: SkyNodes; dome: { value: number } }
   useEffect(() => () => stars.dispose(), [stars])
   useFrame(({ clock }) => {
     stars.time.value = clock.elapsedTime * 0.4
-    stars.mesh.visible = dome.value < 1
+    syncStars(stars.mesh.geometry, dome.value)
   })
   return <primitive object={stars.mesh} />
 }

@@ -10851,7 +10851,7 @@
         },
         "crossfade": {
           "type": "number",
-          "description": "Seconds the day dome and the stars take to crossfade when the time of day crosses the\nhorizon. The fade only moves values the sky's materials already read, so nothing is\nrebuilt or recompiled. `0` swaps them in one frame.",
+          "description": "Seconds the day dome and the stars take to crossfade when the time of day crosses the\nhorizon. The fade only moves values the sky's materials already read, so no material is\nrebuilt and no shader recompiled. `0` swaps them in one frame.",
           "default": 1.5
         }
       },

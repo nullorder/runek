@@ -2,9 +2,12 @@ import { rng } from '@runek/core'
 import {
   AdditiveBlending,
   Color,
+  CustomBlending,
   InstancedBufferAttribute,
   type Mesh,
+  OneMinusSrcAlphaFactor,
   Spherical,
+  SrcAlphaFactor,
   Vector3,
 } from 'three'
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js'
@@ -44,6 +47,12 @@ export function skyMesh(scale = 1000, dome: { value: number } = { value: 1 }) {
   sky.scale.setScalar(scale)
   const material = sky.material as NodeMaterial
   material.opacityNode = follow<F>(dome)
+  // Normal blending compiles an opaque material to another shader than a transparent one, so
+  // moving the dome between passes would rebuild it. Custom blending by the same alpha factors
+  // keeps one shader for both, as the WebGL dome's does.
+  material.blending = CustomBlending
+  material.blendSrc = SrcAlphaFactor
+  material.blendDst = OneMinusSrcAlphaFactor
   syncDome(sky, dome.value)
   sky.renderOrder = SKY_ORDER
   sky.cloudCoverage.value = 0
@@ -55,14 +64,12 @@ export function skyMesh(scale = 1000, dome: { value: number } = { value: 1 }) {
 /**
  * Puts the dome in the pass its share needs: opaque while it is whole, so a refractive material
  * still sees the sky behind it (the transmission pass draws only the opaque objects), and
- * transparent only to fade over the stars. Changed only when the share crosses 1.
+ * transparent only to fade over the stars. Its blending is custom in both, so the move rebuilds
+ * no shader, only a render pipeline.
  */
 export function syncDome(sky: Mesh, share: number): void {
   const material = sky.material as NodeMaterial
-  const transparent = share < 1
-  if (material.transparent === transparent) return
-  material.transparent = transparent
-  material.needsUpdate = true
+  material.transparent = share < 1
 }
 
 export interface StarField {

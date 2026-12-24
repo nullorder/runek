@@ -23,8 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Sky` crossfades the day dome and the stars when the time of day crosses the
   horizon, over `crossfade` seconds (1.5 by default, `0` to swap in one
   frame). Both are always mounted and only a value they already read moves,
-  so no material is made and nothing is recompiled. A world at a fixed time
-  looks as it did.
+  so no material is made and no shader is recompiled; on WebGPU a crossing
+  still makes one render pipeline. A world at a fixed time looks as it did.
 
 ### Changed
 
