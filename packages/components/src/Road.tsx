@@ -93,8 +93,8 @@ export function Road({
   const W = width * unit
   const L = length * unit
   const { pattern, active } = useMemo(
-    () => roadPattern({ lanes, joints, wear, seed }),
-    [lanes, joints, wear, seed],
+    () => roadPattern({ lanes, joints, wear, seed }, unit),
+    [lanes, joints, wear, seed, unit],
   )
   const uniforms = useMemo<RoadUniforms | null>(
     () =>
@@ -159,9 +159,15 @@ export function deckLook(color: string, wet: number): MaterialLook {
 }
 
 /** The pattern a road's props resolve to, and whether it draws anything: at the defaults a road
- *  is today's plain slab. */
-export function roadPattern({ lanes, joints, wear, seed }: RoadProps) {
-  const pattern: StreetPattern = resolveStreet({ lanes, joints, wear, seed })
+ *  is today's plain slab. `joints` is in units, as `Road` documents it; the pattern holds metres,
+ *  the street coordinates' scale, so it is scaled by the world's `unit` here. */
+export function roadPattern({ lanes, joints, wear, seed }: RoadProps, unit = 1) {
+  const pattern: StreetPattern = resolveStreet({
+    lanes,
+    joints: joints === undefined ? undefined : joints * unit,
+    wear,
+    seed,
+  })
   return {
     pattern,
     active: pattern.lanes > 0 || pattern.joints > 0 || pattern.wear > 0,

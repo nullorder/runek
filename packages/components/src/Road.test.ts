@@ -36,6 +36,14 @@ describe('a road at the defaults', () => {
     expect(roadPattern({ paint: '#ffffff' }).active).toBe(false)
   })
 
+  it('reads a panel length in units, as Road documents it, and hands the shader metres', () => {
+    expect(roadPattern({ joints: 4.5 }).pattern.joints).toBe(4.5)
+    expect(roadPattern({ joints: 4.5 }, 2).pattern.joints).toBe(9)
+    // The half-metre floor is in metres too: 0.3 units at a unit of 2 is a 0.6 m panel.
+    expect(roadPattern({ joints: 0.3 }, 2).pattern.joints).toBeCloseTo(0.6)
+    expect(roadPattern({ joints: 0.3 }).pattern.joints).toBe(0)
+  })
+
   it('gives a patterned deck its street coordinates in metres, across and along', () => {
     const deck = roadDeck(3, 12, true)
     expect(deck).not.toBeNull()
@@ -88,5 +96,38 @@ describe('the node (TSL) twin', () => {
     expect(material.roughnessNode).toBeTruthy()
     expect(material.normalNode).toBeTruthy()
     expect(strength).toBeTruthy()
+  })
+
+  it('takes each wheel path’s distance from its own line, as the GLSL does', () => {
+    // GLSL: abs( abs( across ) - wheelAt * lw ). An abs straight around another abs means the
+    // outer one closed too early, and the two wheel paths of a lane merge into one band.
+    const material = new MeshStandardNodeMaterial()
+    roadNodes(material, uniforms())
+    type N = {
+      isNode?: boolean
+      isVarNode?: boolean
+      node?: N
+      method?: string
+      aNode?: N
+      getChildren?: () => Iterable<N>
+    }
+    // TSL keeps intermediate values in variables; look through them to the value itself.
+    const value = (node?: N) => {
+      let n = node
+      while (n?.isVarNode) n = n.node
+      return n
+    }
+    const seen = new Set<N>()
+    let nested = 0
+    const walk = (node: N | null | undefined) => {
+      if (!node?.isNode || seen.has(node)) return
+      seen.add(node)
+      if (node.method === 'abs' && value(node.aNode)?.method === 'abs') nested++
+      for (const child of node.getChildren?.() ?? []) walk(child)
+    }
+    for (const root of [material.colorNode, material.roughnessNode, material.normalNode])
+      walk(root as unknown as N)
+    expect(seen.size).toBeGreaterThan(50)
+    expect(nested).toBe(0)
   })
 })

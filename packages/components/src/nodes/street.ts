@@ -158,7 +158,7 @@ export function roadNodes(material: MeshStandardNodeMaterial, u: RoadUniforms): 
       smoothstep(
         lw.mul(STREET.wheel * 0.5),
         lw.mul(STREET.wheel * 0.7),
-        abs(abs(across) as F).sub(lw.mul(STREET.wheelAt)) as F,
+        abs(abs(across).sub(lw.mul(STREET.wheelAt)) as F) as F,
       ),
     )
     .mul(float(1).sub(smoothstep(0.08, 0.25, foot)))
