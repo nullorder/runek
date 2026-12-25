@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   isSharedMaterial,
   lookMaterial,
+  MATERIAL_SLOTS,
   type MaterialLook,
   materialKey,
   releaseMaterial,
@@ -148,5 +149,18 @@ describe('shareMaterial', () => {
     expect(isSharedMaterial(facade)).toBe(false)
     expect(shareMaterial(facade)).toBe(facade)
     expect(isSharedMaterial(facade)).toBe(true)
+  })
+})
+
+describe('MATERIAL_SLOTS', () => {
+  it('describes every slot a component can name', () => {
+    for (const [slot, description] of Object.entries(MATERIAL_SLOTS)) {
+      expect(description.length, slot).toBeGreaterThan(5)
+      expect(description.endsWith('.'), slot).toBe(true)
+    }
+  })
+
+  it('has a slot for automotive paint', () => {
+    expect(MATERIAL_SLOTS['automotive.paint']).toMatch(/paint/i)
   })
 })

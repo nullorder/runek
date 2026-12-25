@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A `Vehicle` component: a parked car, cab or city bus, generated from `kind`,
+  `seed` and an optional `paint` and `livery`. Spoked wheels sit in arch
+  cut-outs, lamps are framed units with indicators, a cab wears a sign and a
+  bus has window bays down each side. It is a pure `build` with one cuboid
+  collider, so a streamed world can place hundreds; with `lit` its lenses, a
+  cab's sign and a bus's windows glow at the world's luminance levels, and the
+  light pool lends it one headlamp spot. Its footprint comes from `bounds`.
+  Body paint names a new `automotive.paint` material slot, so a world can give
+  every vehicle a paint of its own.
 - `Ocean` takes its swell as data: `waves` is a list of travelling waves, each
   a `length` (crest to crest), a `direction` in degrees across the world, an
   `amplitude`, and an optional `steepness` and `phase`, at most eight of them.
@@ -32,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A component's `build` can read the world's luminance levels as
+  `ctx.luminance` (the same values `useLuminance()` gives its React form), so a
+  built glow is as bright as the world says. Levels at face value key the same
+  build as no levels at all.
 - `Ocean`'s surface is a sum of Gerstner waves: each crest leans over the
   trough beside it, and the normal is the displaced surface's own, worked out
   per pixel, so the light follows the swell instead of a flat sheet. The water

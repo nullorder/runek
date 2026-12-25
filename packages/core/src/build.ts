@@ -8,6 +8,7 @@ import {
   TorusGeometry,
 } from 'three'
 import type { LightLook } from './light'
+import { DEFAULT_LUMINANCE, type WorldLuminance } from './luminance'
 import type { MaterialLook } from './material'
 import type { WorldPalette } from './palette'
 import type { Vec3 } from './types'
@@ -76,6 +77,9 @@ export type LodTier = 'full' | 'simple' | 'none'
 export interface BuildContext {
   unit: number
   palette: WorldPalette
+  /** The world's luminance levels, so a surface drawn as light is as bright as the world says
+   *  (`useLuminance` is what the React form reads). Unset is every level at face value. */
+  luminance?: WorldLuminance
   /** The tier to build. Unset or `full` is the whole thing (what the React form draws); `simple`
    *  is asked for only by a component that declares it in `lod`. */
   lod?: Exclude<LodTier, 'none'>
@@ -214,7 +218,16 @@ const MAX_BUILDS = 4096
 export function buildKey(type: string, props: Record<string, unknown>, ctx: BuildContext): string {
   const { position: _p, rotation: _r, children: _c, ...shape } = props
   const tier = ctx.lod && ctx.lod !== 'full' ? `|${ctx.lod}` : ''
-  return `${type}|${ctx.unit}|${JSON.stringify(ctx.palette)}${tier}|${JSON.stringify(shape)}`
+  // Levels at face value draw the same as a context that leaves them out, so they key the same.
+  const levels = ctx.luminance
+  const luminance =
+    levels &&
+    Object.entries(levels).some(
+      ([level, value]) => DEFAULT_LUMINANCE[level as keyof WorldLuminance] !== value,
+    )
+      ? `|${JSON.stringify(levels)}`
+      : ''
+  return `${type}|${ctx.unit}|${JSON.stringify(ctx.palette)}${luminance}${tier}|${JSON.stringify(shape)}`
 }
 
 /** A build made before under `key`, or undefined. */

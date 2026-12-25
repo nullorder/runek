@@ -12,6 +12,7 @@ import {
   shapeGeometry,
   shapeKey,
 } from './build'
+import { DEFAULT_LUMINANCE } from './luminance'
 import { DEFAULT_PALETTE } from './palette'
 import type { Vec3 } from './types'
 
@@ -92,6 +93,14 @@ describe('LOD tiers and footprints (#64)', () => {
   it('keys a simple tier apart from the full build', () => {
     const props = { size: 2, position: [1, 0, 1] }
     expect(buildKey('Thing', props, ctx)).toBe(buildKey('Thing', { size: 2 }, ctx))
+    // A world's luminance levels change what a glow is drawn at, so they key the build too.
+    const lamp = { ...DEFAULT_LUMINANCE, lamp: 3 }
+    expect(buildKey('Thing', props, { ...ctx, luminance: DEFAULT_LUMINANCE })).toBe(
+      buildKey('Thing', props, ctx),
+    )
+    expect(buildKey('Thing', props, { ...ctx, luminance: lamp })).not.toBe(
+      buildKey('Thing', props, ctx),
+    )
     expect(buildKey('Thing', props, { ...ctx, lod: 'full' })).toBe(buildKey('Thing', props, ctx))
     expect(buildKey('Thing', props, { ...ctx, lod: 'simple' })).not.toBe(
       buildKey('Thing', props, ctx),

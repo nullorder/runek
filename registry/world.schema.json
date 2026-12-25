@@ -12805,6 +12805,90 @@
       },
       "additionalProperties": false
     },
+    "props.Vehicle": {
+      "description": "A parked vehicle: a seeded car, cab or city bus with spoked wheels in arch cut-outs, framed lamps, indicators and glazed window bays. A pure `build` with one cuboid collider, so a streamed world can place hundreds; with `lit` its lenses and cab sign glow at the world's luminance and the light pool lends it one headlamp spot.",
+      "type": "object",
+      "properties": {
+        "position": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Position [x, y, z] in units (1 unit = 1 m, Y-up).",
+          "default": [
+            0,
+            0,
+            0
+          ]
+        },
+        "rotation": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Euler rotation [x, y, z] in radians.",
+          "default": [
+            0,
+            0,
+            0
+          ]
+        },
+        "kind": {
+          "enum": [
+            "car",
+            "taxi",
+            "bus"
+          ],
+          "description": "Which vehicle to park: a private car, a cab, or a city bus.",
+          "default": "car"
+        },
+        "paint": {
+          "type": "string",
+          "examples": [
+            "#7a5a40"
+          ],
+          "description": "Body paint; defaults to the world palette's `metal` slot for a car or cab, and `fabric` for\na bus."
+        },
+        "livery": {
+          "type": "string",
+          "examples": [
+            "#7a5a40"
+          ],
+          "description": "The second body colour; defaults to the world palette's `accent` slot for a cab's belt and\nroof, and `wall` for a bus's waist stripe."
+        },
+        "lit": {
+          "type": "boolean",
+          "description": "Lamps on: the lenses glow, a cab's sign and a bus's windows with them, and the world's light\npool lends the vehicle one headlamp spot.",
+          "default": false
+        },
+        "seed": {
+          "type": "number",
+          "description": "Seed for the deterministic variation: same seed, same vehicle.",
+          "default": 1
+        }
+      },
+      "additionalProperties": false
+    },
     "props.Vent": {
       "description": "A louvred wall vent under a small hood. Drawn by the world's shared facade-kit meshes. Decorative: no collider.",
       "type": "object",
@@ -13592,6 +13676,7 @@
                 "Trees",
                 "Tv",
                 "Umbrella",
+                "Vehicle",
                 "VendingMachine",
                 "Vent",
                 "Wall",
@@ -15906,6 +15991,25 @@
             "properties": {
               "props": {
                 "$ref": "#/$defs/props.Umbrella"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "Vehicle"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/props.Vehicle"
               }
             }
           }
