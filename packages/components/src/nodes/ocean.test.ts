@@ -1,7 +1,7 @@
 import { Color, Vector3, Vector4 } from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_WAVES, MAX_WAVES, resolveWaves } from '../surfaces/gerstner'
+import { DEFAULT_WAVES, MAX_WAVES, resolveWaves, writeWaveSlots } from '../surfaces/gerstner'
 import { oceanMaterial } from './ocean'
 import { waterMaterial } from './water'
 
@@ -24,13 +24,7 @@ function oceanUniforms() {
     uFogNear: { value: 30 },
     uFogFar: { value: 300 },
   }
-  const sea = resolveWaves(DEFAULT_WAVES, { unit: 1, waveHeight: 0.4 })
-  uniforms.uWaveCount.value = sea.length
-  sea.forEach((wave, i) => {
-    uniforms.uWaveDir.value[i].set(wave.dx, wave.dz, wave.k, wave.omega)
-    uniforms.uWaveAmp.value[i].set(wave.amplitude, wave.steepness, wave.phase, 0)
-    uniforms.uWaveFade.value[i].set(wave.near, wave.far, 0, 0)
-  })
+  writeWaveSlots(uniforms, resolveWaves(DEFAULT_WAVES, { unit: 1, waveHeight: 0.4 }))
   return uniforms
 }
 
