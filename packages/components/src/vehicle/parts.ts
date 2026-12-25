@@ -24,6 +24,8 @@ export function wheel(radius: number, width: number): { tyre: MeshData; rim: Mes
   const [R, W] = [radius, width]
   const tyre = latheX(
     [
+      // Closed at the back, or a far-side wheel seen under the body is a hollow ring.
+      [-W / 2, 0],
       [-W / 2, R * 0.62],
       [-W / 2, R * 0.84],
       [-W * 0.32, R],
@@ -33,12 +35,13 @@ export function wheel(radius: number, width: number): { tyre: MeshData; rim: Mes
     ],
     TYRE_SEGS,
   )
-  // The rim runs from its lip, just inside the tyre's opening, in to the axle: a face set back a
-  // shade, then a hub proud of it, so the wheel reads as a wheel from the side rather than a disc.
+  // The rim runs from its lip, tucked behind the sidewall so no ring of daylight shows between
+  // them, in to the axle: a face set back a shade, then a hub proud of it, so the wheel reads as a
+  // wheel from the side rather than a disc.
   const rim = merge(
     latheX(
       [
-        [W * 0.34, R * 0.6],
+        [W * 0.48, R * 0.68],
         [W * 0.4, R * 0.56],
         [W * 0.34, R * 0.46],
         [W * 0.28, R * 0.22],
