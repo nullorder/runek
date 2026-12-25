@@ -556,15 +556,27 @@
       "title": "Ocean",
       "type": "registry:component",
       "category": "water",
-      "description": "Camera-following animated-shader ocean that reaches the world fog horizon (no textures); sits at the world ground. A Player or a Person wades in, swims and dives in it, riding the swell that is drawn, and from under it the surface shows the sky's light through a window overhead.",
+      "description": "Camera-following animated-shader ocean that reaches the world fog horizon (no textures); sits at the world ground. Its swell is a sum of Gerstner waves you set with `waves`, drawn on a mesh that is dense under the camera with its normal shaded per pixel. A Player or a Person wades in, swims and dives in it, riding the swell that is drawn, and from under it the surface shows the sky's light through a window overhead.",
       "files": [
         {
           "path": "packages/components/src/Ocean.tsx",
           "target": "Ocean.tsx"
         },
         {
+          "path": "packages/components/src/nearMesh.ts",
+          "target": "nearMesh.ts"
+        },
+        {
+          "path": "packages/components/src/surfaces/gerstner.ts",
+          "target": "surfaces/gerstner.ts"
+        },
+        {
           "path": "packages/components/src/surfaces/water.ts",
           "target": "surfaces/water.ts"
+        },
+        {
+          "path": "packages/components/src/nodes/ocean.ts",
+          "target": "nodes/ocean.ts"
         },
         {
           "path": "packages/components/src/nodes/water.ts",
@@ -893,13 +905,22 @@
       "title": "Road",
       "type": "registry:component",
       "category": "structures",
-      "description": "A paved street: a flat stone deck with low kerbs, draped on the ground like Path; decorative (no collider).",
+      "description": "A paved street: a flat stone deck with low kerbs, draped on the ground like Path, with optional lane markings, concrete joints and tyre-polished wear; decorative (no collider).",
       "files": [
         {
           "path": "packages/components/src/Road.tsx",
           "target": "Road.tsx"
+        },
+        {
+          "path": "packages/components/src/surfaces/street.ts",
+          "target": "surfaces/street.ts"
+        },
+        {
+          "path": "packages/components/src/nodes/street.ts",
+          "target": "nodes/street.ts"
         }
-      ]
+      ],
+      "example": { "lanes": 2, "joints": 4.5, "wear": 0.5 }
     },
     {
       "name": "bush",
@@ -911,6 +932,10 @@
         {
           "path": "packages/components/src/Bush.tsx",
           "target": "Bush.tsx"
+        },
+        {
+          "path": "packages/components/src/foliage.ts",
+          "target": "foliage.ts"
         }
       ]
     },
@@ -937,6 +962,10 @@
         {
           "path": "packages/components/src/Hedge.tsx",
           "target": "Hedge.tsx"
+        },
+        {
+          "path": "packages/components/src/foliage.ts",
+          "target": "foliage.ts"
         }
       ]
     },

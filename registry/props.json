@@ -1270,7 +1270,7 @@
   "Bush": {
     "kind": "component",
     "seeded": true,
-    "doc": "A clustered shrub of overlapping foliage blobs: the mid-height density between\nGrass and Trees. Soft, so decorative (no collider).",
+    "doc": "A clustered shrub of overlapping foliage blobs: the mid-height density between\nGrass and Trees. Soft, so decorative (no collider). Every blob shares one mesh, one\nmaterial and one look, with the shades riding in the geometry, so the world's batcher can\nmerge it with its neighbours.",
     "props": {
       "position": {
         "type": "vec3",
@@ -3970,7 +3970,7 @@
   "Hedge": {
     "kind": "component",
     "seeded": true,
-    "doc": "A trimmed green wall: a solid clipped box dressed with seeded surface tufts.\nIt blocks like a Wall, so it owns a cuboid collider. Fence's vegetation cousin.",
+    "doc": "A trimmed green wall: a solid clipped box dressed with seeded surface tufts.\nIt blocks like a Wall, so it owns a cuboid collider. Fence's vegetation cousin.\nThe tufts share one mesh and one look, with the shades in the geometry, so the world's\nbatcher can merge it with neighbouring hedges and bushes.",
     "props": {
       "position": {
         "type": "vec3",
@@ -5455,7 +5455,7 @@
   "Ocean": {
     "kind": "component",
     "seeded": false,
-    "doc": "Procedural animated ocean (no textures, no collider). It follows the camera horizontally so\nit reads as open sea to the horizon, with world-space swells that stay put as it moves and a\nfog blend that melts the far water into the sky. The surface sits at the world ground\nbaseline by default (CONTRACT §10); an explicit `position` height wins. It is water a\n`Player` or a `Person` swims in, riding the swell that is drawn, and it has an underside: from\nbelow, the sky shows through a bright window overhead.",
+    "doc": "Procedural animated ocean (no textures, no collider). It follows the camera horizontally so\nit reads as open sea to the horizon, with world-space swells that stay put as it moves and a\nfog blend that melts the far water into the sky. The surface sits at the world ground\nbaseline by default (CONTRACT §10); an explicit `position` height wins. Its swell is a sum of\nGerstner waves, drawn as a mesh that is dense under the camera and coarse at its rim while\nthe normal is worked out per pixel, so the whole swell shows to the horizon. It is water a\n`Player` or a `Person` swims in, riding the swell that is drawn, and it has an underside: from\nbelow, the sky shows through a bright window overhead.",
     "props": {
       "position": {
         "type": "vec3",
@@ -5516,18 +5516,62 @@
           40
         ]
       },
+      "waves": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "ref": "OceanWave"
+        },
+        "doc": "The swell, as travelling waves: `length` (crest to crest) and `amplitude` (half the crest to\ntrough) in units, `direction` in degrees in the world's XZ plane (0 runs toward +X, 90\ntoward -Z, as a `rotation` about +Y turns), `steepness` 0..1 (default 0.4) and a `phase` in\nradians (default 0). Speeds come from deep-water dispersion, and at most 8 waves are drawn.\nThe default has the lengths, directions and heights of the sea this component always drew.",
+        "optional": true,
+        "default": [
+          {
+            "length": 110.21436,
+            "direction": -37.87498,
+            "amplitude": 0.25,
+            "phase": 4.71238898038469
+          },
+          {
+            "length": 110.21436,
+            "direction": 37.87498,
+            "amplitude": 0.25,
+            "phase": 4.71238898038469
+          },
+          {
+            "length": 100.30333,
+            "direction": 73.30076,
+            "amplitude": 0.25,
+            "phase": 0
+          },
+          {
+            "length": 100.30333,
+            "direction": -73.30076,
+            "amplitude": 0.25,
+            "phase": 3.141592653589793
+          },
+          {
+            "length": 49.36537,
+            "direction": -45,
+            "amplitude": 0.125,
+            "phase": 4.71238898038469
+          }
+        ]
+      },
       "waveHeight": {
         "type": "number",
+        "doc": "A multiplier on every wave's amplitude (default 0.4).",
         "optional": true,
         "default": 0.4
       },
       "waveSpeed": {
         "type": "number",
+        "doc": "A multiplier on the swell's clock (default 0.6): slows the sea without changing its shape.",
         "optional": true,
         "default": 0.6
       },
       "segments": {
         "type": "number",
+        "doc": "Quads per side of the near mesh (default 160). Its vertices are dense under the camera and\ncoarse at the rim, where the far water is shaded instead.",
         "optional": true,
         "default": 160
       },
@@ -5538,9 +5582,37 @@
         "default": true
       }
     },
+    "defs": {
+      "OceanWave": {
+        "props": {
+          "length": {
+            "type": "number",
+            "doc": "Crest-to-crest length, in units."
+          },
+          "direction": {
+            "type": "number",
+            "doc": "Direction of travel in the world's XZ plane, in degrees: 0 runs toward +X, 90 toward -Z,\nthe way a `rotation` about +Y turns."
+          },
+          "amplitude": {
+            "type": "number",
+            "doc": "Half the crest-to-trough height, in units at `waveHeight` 1."
+          },
+          "steepness": {
+            "type": "number",
+            "doc": "Gerstner steepness, 0..1 (default 0.4): how far a crest leans over the trough beside it.",
+            "optional": true
+          },
+          "phase": {
+            "type": "number",
+            "doc": "Phase offset in radians (default 0), so the crests don't all line up into one wall.",
+            "optional": true
+          }
+        }
+      }
+    },
     "name": "ocean",
     "category": "water",
-    "description": "Camera-following animated-shader ocean that reaches the world fog horizon (no textures); sits at the world ground. A Player or a Person wades in, swims and dives in it, riding the swell that is drawn, and from under it the surface shows the sky's light through a window overhead."
+    "description": "Camera-following animated-shader ocean that reaches the world fog horizon (no textures); sits at the world ground. Its swell is a sum of Gerstner waves you set with `waves`, drawn on a mesh that is dense under the camera with its normal shaded per pixel. A Player or a Person wades in, swims and dives in it, riding the swell that is drawn, and from under it the surface shows the sky's light through a window overhead."
   },
   "OfficeChair": {
     "kind": "component",
@@ -7580,8 +7652,8 @@
   },
   "Road": {
     "kind": "component",
-    "seeded": false,
-    "doc": "A paved street: a flat stone deck with low kerbs along both edges, laid in the XZ plane and\ndraped just above the ground. Straight along local Z. Decorative, like `Path` — it owns no\ncollider; you walk the terrain beneath it. For a meandering dirt trail, use `Path`.",
+    "seeded": true,
+    "doc": "A paved street: a flat stone deck with low kerbs along both edges, laid in the XZ plane and\ndraped just above the ground. Straight along local Z. Decorative, like `Path` — it owns no\ncollider; you walk the terrain beneath it. For a meandering dirt trail, use `Path`.\n\nIts surface can be marked and weathered in place: `lanes` paints edge and lane lines, `joints`\ncuts concrete panels and their joints, and `wear` polishes wheel paths into the deck and\nchips the paint. The paint is drawn in the deck's own shader rather than as meshes or a\nseparate material slot, because it is the same surface: it wears with the asphalt under it,\ncatches the same light, and needs no extra draw.",
     "props": {
       "length": {
         "type": "number",
@@ -7611,6 +7683,30 @@
         "optional": true,
         "default": 0
       },
+      "lanes": {
+        "type": "number",
+        "doc": "Lanes marked on the deck, 0 (none, the default) or more: a solid edge line inside each kerb\nand a dashed line between lanes, a lane's width being the deck's width over this.",
+        "optional": true,
+        "default": 0
+      },
+      "paint": {
+        "type": "color",
+        "doc": "The lane and edge paint; defaults to a worn off-white.",
+        "optional": true,
+        "default": "#ece6da"
+      },
+      "joints": {
+        "type": "number",
+        "doc": "A concrete panel's length in units, 0 (none, the default): transverse joints across the\ndeck, a shade and a slight wander a panel, and a longitudinal joint along each lane line.",
+        "optional": true,
+        "default": 0
+      },
+      "wear": {
+        "type": "number",
+        "doc": "How worn the deck is, 0 (as laid, the default) to 1 (neglected): tyre-polished wheel paths\nin each lane, oil between them, and chipped, faded markings, all moved by `seed`.",
+        "optional": true,
+        "default": 0
+      },
       "position": {
         "type": "vec3",
         "doc": "Position [x, y, z] in units (1 unit = 1 m, Y-up).",
@@ -7633,13 +7729,14 @@
       },
       "seed": {
         "type": "number",
-        "doc": "Accepted for the component contract; this component has no seeded variation yet.",
-        "optional": true
+        "doc": "Seed for the deterministic variation: same seed, same result.",
+        "optional": true,
+        "default": 0
       }
     },
     "name": "road",
     "category": "structures",
-    "description": "A paved street: a flat stone deck with low kerbs, draped on the ground like Path; decorative (no collider)."
+    "description": "A paved street: a flat stone deck with low kerbs, draped on the ground like Path, with optional lane markings, concrete joints and tyre-polished wear; decorative (no collider)."
   },
   "Rocks": {
     "kind": "component",

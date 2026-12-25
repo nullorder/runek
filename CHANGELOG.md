@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Ocean` takes its swell as data: `waves` is a list of travelling waves, each
+  a `length` (crest to crest), a `direction` in degrees across the world, an
+  `amplitude`, and an optional `steepness` and `phase`, at most eight of them.
+  The speeds come from deep-water dispersion, so a wave's length alone sets how
+  fast it runs. The default has today's lengths, directions and heights; it
+  runs about a quarter slower than before, at the speed waves that long run.
 - A `Person` is remembered between visits: built figures are kept in the
   browser (IndexedDB, up to 200 MB), so in the docs library every close-up
   figure is in 1.7 s after navigation the second time, instead of 8. They're
@@ -25,9 +31,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   frame). Both are always mounted and only a value they already read moves,
   so no material is made and no shader is recompiled; on WebGPU a crossing
   still makes one render pipeline. A world at a fixed time looks as it did.
+- `Road` can carry a street's own surface. `lanes` paints a solid edge line
+  inside each kerb and a dashed line between lanes, a lane's width being the
+  deck's width over the lane count; `joints` cuts concrete panels across the
+  deck, each a shade and a slight wander of its own, with a longitudinal
+  joint along every lane line; and `wear` polishes tyre paths into each lane
+  and chips and fades the paint. The paint is drawn in the deck's own shader
+  and varies with `seed`, so an unset road looks exactly as it did. The look
+  has a TSL twin for `WebGPURenderer`.
 
 ### Changed
 
+- `Ocean`'s surface is a sum of Gerstner waves: each crest leans over the
+  trough beside it, and the normal is the displaced surface's own, worked out
+  per pixel, so the light follows the swell instead of a flat sheet. The water
+  is drawn on a mesh whose vertices are dense under the camera and coarse at
+  the rim, where the per-pixel normal carries the swell instead; short waves
+  fade out of the geometry where the grid can't hold them, so nothing aliases.
+  The old look, colours and underside are unchanged.
+- Swimmers ride the surface that is drawn: `Ocean`'s `WaterBody.swell` undoes
+  the Gerstner horizontal shift before it reads the height, and fades each
+  wave where the near mesh does, so a `Player` or a `Person` no longer floats
+  off a crest or sinks into one.
+- `Bush` and `Hedge` draw their foliage as one mesh each instead of one per
+  blob or tuft, with the shades in vertex colours, so the world's static
+  batcher merges neighbouring plants that share a look into one draw. A
+  bush looks the same. A hedge's tufts now receive shadows and take the
+  world's `foliage` material, as a bush's blobs already did, so the two
+  can share a batch.
 - `Person` builds its figures in workers, so a crowd gets its detail much
   sooner: in the docs library the last close-up figure is in 9 s after
   navigation instead of 32, and on a machine a quarter as fast every figure
@@ -42,6 +73,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `Person`'s skin keeps its warm, wrapped light on three.js r186 and later,
+  which moved the shader line the wrap is spliced into. If a release moves it
+  again, the skin falls back to plain shading and says so once in the console.
 - `Person` clothes have no holes in them. A cape was torn through wherever
   its folds ran, and a belt was a lattice. The back of a robe or a long dress
   was cut off flat, showing the legs, as were long ponytails, some shirt
