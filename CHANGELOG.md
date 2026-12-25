@@ -21,6 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   kept under a hash of the code that built them, so an edit to the component
   builds them again. Production builds only; set `LIMIT` to `0` in
   `person/store.ts` to keep nothing on a visitor's device.
+- `LightRig` takes `ambientColor` and `hemisphere` to tint the ambient light
+  and set the hemisphere light's intensity, and `moon` (`{ direction, light }`)
+  to light the night from a moon: after dark the directional light comes from
+  its direction, at a strength that follows `light`. None of them change the
+  default look.
+- `Sky` crossfades the day dome and the stars when the time of day crosses the
+  horizon, over `crossfade` seconds (1.5 by default, `0` to swap in one
+  frame). Both are always mounted and only a value they already read moves,
+  so no material is made and no shader is recompiled; on WebGPU a crossing
+  still makes one render pipeline. A world at a fixed time looks as it did.
 - `Road` can carry a street's own surface. `lanes` paints a solid edge line
   inside each kerb and a dashed line between lanes, a lane's width being the
   deck's width over the lane count; `joints` cuts concrete panels across the
