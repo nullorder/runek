@@ -21,6 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   kept under a hash of the code that built them, so an edit to the component
   builds them again. Production builds only; set `LIMIT` to `0` in
   `person/store.ts` to keep nothing on a visitor's device.
+- `Road` can carry a street's own surface. `lanes` paints a solid edge line
+  inside each kerb and a dashed line between lanes, a lane's width being the
+  deck's width over the lane count; `joints` cuts concrete panels across the
+  deck, each a shade and a slight wander of its own, with a longitudinal
+  joint along every lane line; and `wear` polishes tyre paths into each lane
+  and chips and fades the paint. The paint is drawn in the deck's own shader
+  and varies with `seed`, so an unset road looks exactly as it did. The look
+  has a TSL twin for `WebGPURenderer`.
 
 ### Changed
 

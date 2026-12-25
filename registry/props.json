@@ -7624,8 +7624,8 @@
   },
   "Road": {
     "kind": "component",
-    "seeded": false,
-    "doc": "A paved street: a flat stone deck with low kerbs along both edges, laid in the XZ plane and\ndraped just above the ground. Straight along local Z. Decorative, like `Path` — it owns no\ncollider; you walk the terrain beneath it. For a meandering dirt trail, use `Path`.",
+    "seeded": true,
+    "doc": "A paved street: a flat stone deck with low kerbs along both edges, laid in the XZ plane and\ndraped just above the ground. Straight along local Z. Decorative, like `Path` — it owns no\ncollider; you walk the terrain beneath it. For a meandering dirt trail, use `Path`.\n\nIts surface can be marked and weathered in place: `lanes` paints edge and lane lines, `joints`\ncuts concrete panels and their joints, and `wear` polishes wheel paths into the deck and\nchips the paint. The paint is drawn in the deck's own shader rather than as meshes or a\nseparate material slot, because it is the same surface: it wears with the asphalt under it,\ncatches the same light, and needs no extra draw.",
     "props": {
       "length": {
         "type": "number",
@@ -7655,6 +7655,30 @@
         "optional": true,
         "default": 0
       },
+      "lanes": {
+        "type": "number",
+        "doc": "Lanes marked on the deck, 0 (none, the default) or more: a solid edge line inside each kerb\nand a dashed line between lanes, a lane's width being the deck's width over this.",
+        "optional": true,
+        "default": 0
+      },
+      "paint": {
+        "type": "color",
+        "doc": "The lane and edge paint; defaults to a worn off-white.",
+        "optional": true,
+        "default": "#ece6da"
+      },
+      "joints": {
+        "type": "number",
+        "doc": "A concrete panel's length in units, 0 (none, the default): transverse joints across the\ndeck, a shade and a slight wander a panel, and a longitudinal joint along each lane line.",
+        "optional": true,
+        "default": 0
+      },
+      "wear": {
+        "type": "number",
+        "doc": "How worn the deck is, 0 (as laid, the default) to 1 (neglected): tyre-polished wheel paths\nin each lane, oil between them, and chipped, faded markings, all moved by `seed`.",
+        "optional": true,
+        "default": 0
+      },
       "position": {
         "type": "vec3",
         "doc": "Position [x, y, z] in units (1 unit = 1 m, Y-up).",
@@ -7677,13 +7701,14 @@
       },
       "seed": {
         "type": "number",
-        "doc": "Accepted for the component contract; this component has no seeded variation yet.",
-        "optional": true
+        "doc": "Seed for the deterministic variation: same seed, same result.",
+        "optional": true,
+        "default": 0
       }
     },
     "name": "road",
     "category": "structures",
-    "description": "A paved street: a flat stone deck with low kerbs, draped on the ground like Path; decorative (no collider)."
+    "description": "A paved street: a flat stone deck with low kerbs, draped on the ground like Path, with optional lane markings, concrete joints and tyre-polished wear; decorative (no collider)."
   },
   "Rocks": {
     "kind": "component",
