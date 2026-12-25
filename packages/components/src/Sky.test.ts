@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   ConstantAlphaFactor,
   CustomBlending,
+  OneFactor,
   OneMinusConstantAlphaFactor,
   OneMinusSrcAlphaFactor,
   ShaderMaterial,
@@ -123,6 +124,9 @@ describe('the node (WebGPU) dome', () => {
     expect(material.blending).toBe(CustomBlending)
     expect(material.blendSrc).toBe(SrcAlphaFactor)
     expect(material.blendDst).toBe(OneMinusSrcAlphaFactor)
+    // Alpha as normal blending writes it, or the canvas turns see-through halfway through the fade.
+    expect(material.blendSrcAlpha).toBe(OneFactor)
+    expect(material.blendDstAlpha).toBe(OneMinusSrcAlphaFactor)
     const { version } = material
     for (const share of [0.6, 0, 1, 0.2, 1]) syncDome(sky, share)
     expect(material.version).toBe(version)

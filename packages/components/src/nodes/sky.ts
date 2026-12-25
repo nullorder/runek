@@ -5,6 +5,7 @@ import {
   CustomBlending,
   InstancedBufferAttribute,
   type Mesh,
+  OneFactor,
   OneMinusSrcAlphaFactor,
   Spherical,
   SrcAlphaFactor,
@@ -53,6 +54,9 @@ export function skyMesh(scale = 1000, dome: { value: number } = { value: 1 }) {
   material.blending = CustomBlending
   material.blendSrc = SrcAlphaFactor
   material.blendDst = OneMinusSrcAlphaFactor
+  // Alpha as normal blending has it, or the canvas turns see-through mid-fade.
+  material.blendSrcAlpha = OneFactor
+  material.blendDstAlpha = OneMinusSrcAlphaFactor
   syncDome(sky, dome.value)
   sky.renderOrder = SKY_ORDER
   sky.cloudCoverage.value = 0
