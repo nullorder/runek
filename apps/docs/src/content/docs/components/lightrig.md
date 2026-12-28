@@ -37,10 +37,20 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 | `sunColor` | `color` |  |  |
 | `sunIntensity` | `number` |  |  |
 | `ambient` | `number` |  |  |
+| `ambientColor` | `color` |  | Colour of the ambient light, to tint the fill that keeps shadowed faces from going flat black. |
+| `hemisphere` | `number` |  | Intensity of the hemisphere light. By default it follows the time of day. |
 | `skyColor` | `color` | `"#bcd4ff"` |  |
 | `groundColor` | `color` | `"#4a4030"` |  |
 | `shadows` | `boolean` | `true` |  |
 | `shadowRange` | `number` | `30` | Half-extent of the shadow camera frustum, in units. |
+| `moon` | `moon` |  | The night's light source. After dark the directional light shines from `direction` (a unit vector toward the moon) instead of from the sun below the horizon, at a strength that follows `light` (0 to 1, say by the moon's phase and height). Moonlight keeps its tint. By day it does nothing. |
+
+### `LightRig.moon`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `direction` | `[x, y, z]` | **required** |  |
+| `light` | `number` | **required** |  |
 
 ## Registry manifest
 

@@ -2,9 +2,13 @@ import { rng } from '@runek/core'
 import {
   AdditiveBlending,
   Color,
+  CustomBlending,
   InstancedBufferAttribute,
   type Mesh,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   Spherical,
+  SrcAlphaFactor,
   Vector3,
 } from 'three'
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js'
@@ -23,20 +27,53 @@ import {
   vec4,
   viewportSize,
 } from 'three/tsl'
-import { MeshBasicNodeMaterial, type Node, Mesh as NodeMesh } from 'three/webgpu'
+import { MeshBasicNodeMaterial, type Node, type NodeMaterial, Mesh as NodeMesh } from 'three/webgpu'
 import { pointQuads } from './portal'
 import { follow } from './uniforms'
 
 type F = Node<'float'>
 
-/** The node (TSL) twin of drei's `Sky`: three's own `SkyMesh`, clouds off, at drei's size. */
-export function skyMesh(scale = 1000) {
+// The stars draw first and the dome over them, so fading the dome brings the stars up. Both come
+// before anything else transparent; a whole dome draws with the opaque objects instead.
+const STARS_ORDER = -1001
+const SKY_ORDER = -1000
+
+/**
+ * The node (TSL) twin of drei's `Sky`: three's own `SkyMesh`, clouds off, at drei's size. The
+ * dome's opacity follows `dome.value` (1 draws all of it, 0 none), so it can fade over the
+ * stars without the material being rebuilt.
+ */
+export function skyMesh(scale = 1000, dome: { value: number } = { value: 1 }) {
   const sky = new SkyMesh()
   sky.scale.setScalar(scale)
+  const material = sky.material as NodeMaterial
+  material.opacityNode = follow<F>(dome)
+  // Normal blending compiles an opaque material to another shader than a transparent one, so
+  // moving the dome between passes would rebuild it. Custom blending by the same alpha factors
+  // keeps one shader for both, as the WebGL dome's does.
+  material.blending = CustomBlending
+  material.blendSrc = SrcAlphaFactor
+  material.blendDst = OneMinusSrcAlphaFactor
+  // Alpha as normal blending has it, or the canvas turns see-through mid-fade.
+  material.blendSrcAlpha = OneFactor
+  material.blendDstAlpha = OneMinusSrcAlphaFactor
+  syncDome(sky, dome.value)
+  sky.renderOrder = SKY_ORDER
   sky.cloudCoverage.value = 0
   sky.mieCoefficient.value = 0.005
   sky.mieDirectionalG.value = 0.8
   return sky
+}
+
+/**
+ * Puts the dome in the pass its share needs: opaque while it is whole, so a refractive material
+ * still sees the sky behind it (the transmission pass draws only the opaque objects), and
+ * transparent only to fade over the stars. Its blending is custom in both, so the move rebuilds
+ * no shader, only a render pipeline.
+ */
+export function syncDome(sky: Mesh, share: number): void {
+  const material = sky.material as NodeMaterial
+  material.transparent = share < 1
 }
 
 export interface StarField {
@@ -103,6 +140,7 @@ export function starField({
   material.colorNode = vec4(tint, opacity)
   const mesh = new NodeMesh(geometry, material)
   mesh.frustumCulled = false
+  mesh.renderOrder = STARS_ORDER
   return {
     mesh,
     time,

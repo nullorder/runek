@@ -4925,6 +4925,16 @@
         "type": "number",
         "optional": true
       },
+      "ambientColor": {
+        "type": "color",
+        "doc": "Colour of the ambient light, to tint the fill that keeps shadowed faces from going flat black.",
+        "optional": true
+      },
+      "hemisphere": {
+        "type": "number",
+        "doc": "Intensity of the hemisphere light. By default it follows the time of day.",
+        "optional": true
+      },
       "skyColor": {
         "type": "color",
         "optional": true,
@@ -4945,6 +4955,24 @@
         "doc": "Half-extent of the shadow camera frustum, in units.",
         "optional": true,
         "default": 30
+      },
+      "moon": {
+        "type": "object",
+        "ref": "LightRig.moon",
+        "doc": "The night's light source. After dark the directional light shines from `direction` (a\nunit vector toward the moon) instead of from the sun below the horizon, at a strength\nthat follows `light` (0 to 1, say by the moon's phase and height). Moonlight keeps its\ntint. By day it does nothing.",
+        "optional": true
+      }
+    },
+    "defs": {
+      "LightRig.moon": {
+        "props": {
+          "direction": {
+            "type": "vec3"
+          },
+          "light": {
+            "type": "number"
+          }
+        }
       }
     },
     "name": "lightrig",
@@ -8725,7 +8753,7 @@
   "Sky": {
     "kind": "component",
     "seeded": false,
-    "doc": "Procedural atmospheric sky (no textures). With no explicit `sunPosition` it\nfollows the world's time-of-day (`<World time>` / `timezone`): the sun arcs\noverhead by day, and at night the dome swaps to a dark sky with a procedural\nstarfield. Pass `sunPosition` to pin a fixed sun and opt out of the cycle.",
+    "doc": "Procedural atmospheric sky (no textures). With no explicit `sunPosition` it\nfollows the world's time-of-day (`<World time>` / `timezone`): the sun arcs\noverhead by day, and at night the dome swaps to a dark sky with a procedural\nstarfield, crossfading between the two as the sun crosses the horizon. Pass\n`sunPosition` to pin a fixed sun and opt out of the cycle.",
     "props": {
       "seed": {
         "type": "number",
@@ -8752,6 +8780,12 @@
         "doc": "Background when the sun is below the horizon.",
         "optional": true,
         "default": "#04060e"
+      },
+      "crossfade": {
+        "type": "number",
+        "doc": "Seconds the day dome and the stars take to crossfade when the time of day crosses the\nhorizon. The fade only moves values the sky's materials already read, so no material is\nrebuilt and no shader recompiled. `0` swaps them in one frame.",
+        "optional": true,
+        "default": 1.5
       }
     },
     "name": "sky",
