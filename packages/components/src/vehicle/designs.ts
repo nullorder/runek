@@ -416,10 +416,12 @@ function privateCar(spec: CarSpec, looks: Looks, seed: number): Design {
       box(0.1, spec.tailY[0], spec.tailY[0] + 0.06, 0.03, side * (half * 0.95), back + 0.075),
     )
   }
+  // The body's highest point: the roof, or on a cab the top of its sign.
+  const crown = spec.taxi ? top + 0.095 : top
   if (spec.taxi) {
     // The roof sign: a pale box seated on the roof, with a dark band on each face, lit when the
     // cab is.
-    sign.push(box(0.46, top - 0.01, top + 0.095, 0.28, 0, -0.1))
+    sign.push(box(0.46, top - 0.01, crown, 0.28, 0, -0.1))
     for (const z of [-0.246, 0.046]) trimmed.push(box(0.34, top + 0.03, top + 0.065, 0.012, 0, z))
   }
   // A short whip aerial standing 12 cm off the roof, its foot sunk into it: where it sits is drawn
@@ -465,7 +467,9 @@ function privateCar(spec: CarSpec, looks: Looks, seed: number): Design {
   ]
   return {
     parts,
-    body: bodyOf(parts),
+    // The box the collider and the far silhouette take stops at the crown: the aerial is a whip,
+    // too thin to stand on and lost far off, so only BOUNDS make room for it.
+    body: { ...bodyOf(parts), top: crown },
     far: {
       sill,
       glass: [waist, top - 0.08],

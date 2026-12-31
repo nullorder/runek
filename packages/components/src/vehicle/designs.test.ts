@@ -118,4 +118,21 @@ describe.each(['car', 'taxi'] as const)('the %s', (kind) => {
       ).toBeLessThan(0.03)
     }
   })
+
+  it('keeps its far roof as high as its near one, so it holds still as the viewer nears', () => {
+    for (const seed of [1, 2, 3]) {
+      const near = design(kind, looks, seed, false).parts
+      const far = design(kind, looks, seed, true).parts
+      // Up close the roof is the highest paint or livery, or on a cab the top of its sign.
+      const roof = Math.max(
+        ...[looks.paint, looks.livery, looks.sign].flatMap((look) =>
+          vertices(near, look).map((v) => v.y),
+        ),
+      )
+      expect(Math.max(...vertices(far, looks.paint).map((v) => v.y)), `seed ${seed}`).toBeCloseTo(
+        roof,
+        6,
+      )
+    }
+  })
 })

@@ -48,6 +48,17 @@ function corners(part: BuiltPart) {
   return box
 }
 
+/** Every vertex a part draws, in the node's own space. */
+function points(part: BuiltPart): Vec3[] {
+  const position = shapeGeometry(part.shape).getAttribute('position')
+  const at = part.position ?? [0, 0, 0]
+  const out: Vec3[] = []
+  for (let i = 0; i < position.count; i++) {
+    out.push([position.getX(i) + at[0], position.getY(i) + at[1], position.getZ(i) + at[2]])
+  }
+  return out
+}
+
 function extent(built: Built) {
   const boxes = built.parts.map(corners)
   return {
@@ -102,7 +113,16 @@ describe('Vehicle', { timeout: 20_000 }, () => {
       const { half, centre } = cuboidOf(built)
       const body = extent(built)
       expect(centre[1] - half[1], kind).toBeCloseTo(0, 6)
-      expect(centre[1] + half[1], kind).toBeGreaterThanOrEqual(body.maxY - 1e-6)
+      // Only the aerial rises past the collider's top: a whip too thin to stand on, which the
+      // bounds still make room for.
+      const top = centre[1] + half[1]
+      const above = built.parts.flatMap(points).filter((p) => p[1] > top + 1e-6)
+      const across = (axis: 0 | 2) =>
+        above.length
+          ? Math.max(...above.map((p) => p[axis])) - Math.min(...above.map((p) => p[axis]))
+          : 0
+      expect(across(0), kind).toBeLessThan(0.03)
+      expect(across(2), kind).toBeLessThan(0.03)
       expect(centre[0] - half[0], kind).toBeLessThanOrEqual(body.minX + 1e-6)
       expect(centre[0] + half[0], kind).toBeGreaterThanOrEqual(body.maxX - 1e-6)
       expect(centre[2] - half[2], kind).toBeLessThanOrEqual(body.minZ + 1e-6)
