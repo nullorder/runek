@@ -119,6 +119,7 @@ import { Tower } from './Tower'
 import { Trees } from './Trees'
 import { Tv } from './Tv'
 import { Umbrella } from './Umbrella'
+import { Vehicle } from './Vehicle'
 import { VendingMachine } from './VendingMachine'
 import { Vent } from './Vent'
 import { Wall } from './Wall'
@@ -253,6 +254,7 @@ export const registry: ComponentRegistry = {
   Tv,
   Umbrella,
   VendingMachine,
+  Vehicle,
   Vent,
   Wall,
   Well,

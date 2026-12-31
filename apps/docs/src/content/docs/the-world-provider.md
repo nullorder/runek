@@ -223,6 +223,7 @@ A slot you leave out draws as the component's look says, so removing an entry pu
 | `glass` | windows, glass walls and rails |
 | `metal.painted` | poles, frames, appliance bodies |
 | `metal.bare` | chrome, steel, brass |
+| `automotive.paint` | car, cab and bus body paint |
 | `fabric` | upholstery, rugs, canvas, sails |
 | `leather` | leather upholstery |
 | `plastic` | molded plastic: bezels, consoles |

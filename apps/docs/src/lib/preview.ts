@@ -68,6 +68,7 @@ export const SEEDED = new Set([
   'Newspapers',
   'Speaker',
   'Umbrella',
+  'Vehicle',
 ])
 
 export const PREVIEW: Record<string, PreviewConfig> = {
@@ -256,4 +257,9 @@ export const PREVIEW: Record<string, PreviewConfig> = {
     note: 'Traffic in the air over a whole street, hundreds of units long.',
   },
   CoffeeGear: { camera: [0.9, 0.8, 1.2], target: [0, 0.2, 0] },
+  Vehicle: {
+    camera: [5.4, 3.1, 6.6],
+    target: [0, 0.8, 0],
+    props: { kind: 'taxi', lit: true },
+  },
 }

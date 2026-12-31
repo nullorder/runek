@@ -30,6 +30,7 @@ export const MATERIAL_SLOTS = {
   glass: 'Glazing: windows, glass walls, rails.',
   'metal.painted': 'Painted or powder-coated metal: poles, frames, appliances.',
   'metal.bare': 'Unpainted metal: steel, chrome, brass, cast iron.',
+  'automotive.paint': 'Vehicle body paint: glossy car, taxi and bus panels.',
   fabric: 'Upholstery, rugs, curtains, canvas.',
   leather: 'Leather upholstery and goods.',
   plastic: 'Molded plastic and laminate.',

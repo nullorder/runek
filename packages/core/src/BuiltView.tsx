@@ -10,7 +10,7 @@ import {
 import { useLight } from './light'
 import { useMaterials } from './material'
 import type { Vec3 } from './types'
-import { useWorld } from './useWorld'
+import { useLuminance, useWorld } from './useWorld'
 
 function BuiltLightView({ light }: { light: BuiltLight }) {
   const emitter = useLight(light.look)
@@ -75,7 +75,8 @@ export function BuiltView({
 /** The world's side of a build: what `build` reads, from `useWorld()`. */
 export function useBuildContext(): BuildContext {
   const { unit, palette } = useWorld()
-  return useMemo(() => ({ unit, palette }), [unit, palette])
+  const luminance = useLuminance()
+  return useMemo(() => ({ unit, palette, luminance }), [unit, palette, luminance])
 }
 
 /** `build(props, ctx)` for a component's React form, rebuilt only when its props change. */
