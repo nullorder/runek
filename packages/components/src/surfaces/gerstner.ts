@@ -113,6 +113,32 @@ export interface SeaWave {
   far: number
 }
 
+/** A vec4 uniform slot: three's `Vector4`, kept structural so this file stays free of three. */
+interface Slot {
+  set(x: number, y: number, z: number, w: number): unknown
+}
+
+/** The uniforms that carry the waves to both shaders: `MAX_WAVES` slots of each, and a count. */
+export interface WaveSlots {
+  uWaveDir: { value: Slot[] }
+  uWaveAmp: { value: Slot[] }
+  uWaveFade: { value: Slot[] }
+  uWaveCount: { value: number }
+}
+
+/** Writes `sea` into the wave slots, so changing the waves never recompiles a shader. Unused
+ *  slots carry no amplitude and fade from 0 to 1 m: the node shader evaluates every slot, not
+ *  only the first `uWaveCount`, and `smoothstep` with equal edges is undefined. */
+export function writeWaveSlots(slots: WaveSlots, sea: SeaWave[]): void {
+  slots.uWaveCount.value = Math.min(sea.length, MAX_WAVES)
+  for (let i = 0; i < MAX_WAVES; i++) {
+    const wave = sea[i]
+    slots.uWaveDir.value[i].set(wave?.dx ?? 0, wave?.dz ?? 0, wave?.k ?? 0, wave?.omega ?? 0)
+    slots.uWaveAmp.value[i].set(wave?.amplitude ?? 0, wave?.steepness ?? 0, wave?.phase ?? 0, 0)
+    slots.uWaveFade.value[i].set(wave?.near ?? 0, wave?.far ?? 1, 0, 0)
+  }
+}
+
 /** The world's scale (`unit`, metres per unit) and `waveHeight`, which sizes every amplitude. */
 export interface SeaScale {
   unit: number

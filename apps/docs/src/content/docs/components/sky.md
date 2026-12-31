@@ -37,6 +37,7 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 | `turbidity` | `number` | `8` |  |
 | `rayleigh` | `number` | `1.4` |  |
 | `nightColor` | `color` | `"#04060e"` | Background when the sun is below the horizon. |
+| `crossfade` | `number` | `1.5` | Seconds the day dome and the stars take to crossfade when the time of day crosses the horizon. The fade only moves values the sky's materials already read, so no material is rebuilt and no shader recompiled. `0` swaps them in one frame. |
 
 ## Registry manifest
 

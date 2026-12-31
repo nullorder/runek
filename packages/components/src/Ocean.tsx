@@ -14,6 +14,7 @@ import {
   resolveWaves,
   type SeaWave,
   seaAmplitude,
+  writeWaveSlots,
 } from './surfaces/gerstner'
 import { UNDERSIDE } from './surfaces/water'
 
@@ -255,20 +256,9 @@ export function Ocean({
     live.current.x = state.camera.position.x
     live.current.z = state.camera.position.z
     // One program for every sea: the waves are uniform slots, rewritten here rather than baked
-    // into the shader, so changing `waves` never recompiles it. Unused slots are zeroed.
+    // into the shader, so changing `waves` never recompiles it.
     const swell = live.current.sea
-    uniforms.uWaveCount.value = swell.length
-    for (let i = 0; i < MAX_WAVES; i++) {
-      const wave = swell[i]
-      uniforms.uWaveDir.value[i].set(wave?.dx ?? 0, wave?.dz ?? 0, wave?.k ?? 0, wave?.omega ?? 0)
-      uniforms.uWaveAmp.value[i].set(
-        wave?.amplitude ?? 0,
-        wave?.steepness ?? 0,
-        wave?.phase ?? 0,
-        0,
-      )
-      uniforms.uWaveFade.value[i].set(wave?.near ?? 0, wave?.far ?? 0, 0, 0)
-    }
+    writeWaveSlots(uniforms, swell)
     uniforms.uWaveAmplitude.value = Math.max(seaAmplitude(swell), 1e-4)
     // Mirror the world's distance fog so the ocean horizon matches everything else.
     const fog = state.scene.fog

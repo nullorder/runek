@@ -905,13 +905,22 @@
       "title": "Road",
       "type": "registry:component",
       "category": "structures",
-      "description": "A paved street: a flat stone deck with low kerbs, draped on the ground like Path; decorative (no collider).",
+      "description": "A paved street: a flat stone deck with low kerbs, draped on the ground like Path, with optional lane markings, concrete joints and tyre-polished wear; decorative (no collider).",
       "files": [
         {
           "path": "packages/components/src/Road.tsx",
           "target": "Road.tsx"
+        },
+        {
+          "path": "packages/components/src/surfaces/street.ts",
+          "target": "surfaces/street.ts"
+        },
+        {
+          "path": "packages/components/src/nodes/street.ts",
+          "target": "nodes/street.ts"
         }
-      ]
+      ],
+      "example": { "lanes": 2, "joints": 4.5, "wear": 0.5 }
     },
     {
       "name": "bush",
