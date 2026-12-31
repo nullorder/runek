@@ -60,10 +60,11 @@ export interface Design {
   far: Far
 }
 
-/** The footprint and height a streamed world reserves for a vehicle, mirrors included. */
+/** The footprint and height a streamed world reserves for a vehicle, mirrors and aerial
+ *  included. */
 export const BOUNDS: Record<VehicleKind, [number, number, number]> = {
-  car: [1.84, 1.44, 4.1],
-  taxi: [1.72, 1.62, 3.66],
+  car: [1.84, 1.56, 4.1],
+  taxi: [1.72, 1.64, 3.66],
   bus: [2.66, 3.06, 10.75],
 }
 
@@ -421,9 +422,17 @@ function privateCar(spec: CarSpec, looks: Looks, seed: number): Design {
     sign.push(box(0.46, top - 0.01, top + 0.095, 0.28, 0, -0.1))
     for (const z of [-0.246, 0.046]) trimmed.push(box(0.34, top + 0.03, top + 0.065, 0.012, 0, z))
   }
-  // A whip aerial laid along the roof's edge, inside its top: where it sits is drawn from the seed.
+  // A short whip aerial standing 12 cm off the roof, its foot sunk into it: where it sits is drawn
+  // from the seed.
   trimmed.push(
-    box(0.016, top - 0.05, top, 0.02, 0.2 + random() * 0.08, spec.cap[1] + 0.25 + random() * 0.3),
+    box(
+      0.016,
+      top - 0.05,
+      top + 0.12,
+      0.02,
+      0.2 + random() * 0.08,
+      spec.cap[1] + 0.25 + random() * 0.3,
+    ),
   )
 
   interior.push(
