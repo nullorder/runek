@@ -510,39 +510,16 @@ function cityBus(looks: Looks, seed: number): Design {
     loft(
       openingStations(
         [
-          {
-            z: length - 0.12,
-            y0: sill,
-            yT: top - 0.22,
-            half: half - 0.05,
-            yW: waist,
-            roof: 0.92,
-            shoulder: 2,
-          },
           { z: length, y0: sill, yT: top, half, yW: waist, roof: 0.92, shoulder: 2 },
           { z: -length, y0: sill, yT: top, half, yW: waist, roof: 0.92, shoulder: 2 },
-          {
-            z: -length + 0.12,
-            y0: sill,
-            yT: top - 0.22,
-            half: half - 0.05,
-            yW: waist,
-            roof: 0.92,
-            shoulder: 2,
-          },
         ],
         axles.map((z) => ({ z, cy: radius, r: radius + 0.07 })),
       ),
     ),
   )
-  // The waist stripe, wrapping the body front to back, its ends as proud of the end faces as its
-  // sides are of the flanks, or they would share a plane with the paint and flicker.
-  livery.push(
-    loft([
-      { z: length + 0.006, y0: 1.08, yT: 1.44, half: half + 0.006, yW: 1.26, shoulder: 1 },
-      { z: -length - 0.006, y0: 1.08, yT: 1.44, half: half + 0.006, yW: 1.26, shoulder: 1 },
-    ]),
-  )
+  // The waist stripe, a flat band wrapping the body front to back, its ends as proud of the end
+  // faces as its sides are of the flanks, or they would share a plane with the paint and flicker.
+  livery.push(box(half * 2 + 0.012, 1.08, 1.44, length * 2 + 0.012))
   for (const side of [1, -1]) {
     const x = side * (half + 0.002)
     for (const [za, zb] of bays) {
@@ -614,12 +591,12 @@ function cityBus(looks: Looks, seed: number): Design {
     }
   }
   for (const [z, width] of [
-    [4.25, 0.95],
+    [4.62, 0.95],
     [-1.15, 1.3],
   ] as [number, number][]) {
-    // The kerb-side doors: a dark leaf proud of the flank with the glass behind it, and a rubber
-    // edge each side.
-    trimmed.push(box(0.03, 0.56, 2.46, width, -(half + 0.012), z))
+    // The kerb-side doors, clear of the wheels: a dark leaf proud of the flank and of the window
+    // posts it crosses, with the glass behind it, and a rubber edge each side.
+    trimmed.push(box(0.03, 0.56, 2.46, width, -(half + 0.018), z))
     for (const edge of [-0.5, 0.5]) {
       trimmed.push(box(0.025, 0.6, 2.44, 0.08, -(half + 0.028), z + edge * width))
     }
