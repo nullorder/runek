@@ -91,3 +91,48 @@ describe('the bus', () => {
     expect(leafFace - postFace).toBeGreaterThan(0.003)
   })
 })
+
+describe.each(['car', 'taxi'] as const)('the %s', (kind) => {
+  it('stands its aerial up off the roof, so it reads as a whip and not a speck', () => {
+    for (const seed of [1, 2, 3]) {
+      const built = design(kind, looks, seed, false)
+      // The roof wears the paint, or on a cab the livery.
+      const roof = Math.max(
+        ...vertices(built.parts, looks.paint).map((v) => v.y),
+        ...vertices(built.parts, looks.livery).map((v) => v.y),
+      )
+      // Above the cab's sign bands, which stand 6.5 cm proud, only the aerial rises.
+      const aerial = vertices(built.parts, looks.trim).filter((v) => v.y > roof + 0.07)
+      expect(aerial.length, `seed ${seed}`).toBeGreaterThan(0)
+      expect(Math.max(...aerial.map((v) => v.y)), `seed ${seed}`).toBeGreaterThan(roof + 0.1)
+      // And it is a thin mast.
+      const across = (pick: (v: { x: number; z: number }) => number) =>
+        Math.max(...aerial.map(pick)) - Math.min(...aerial.map(pick))
+      expect(
+        across((v) => v.x),
+        `seed ${seed}`,
+      ).toBeLessThan(0.03)
+      expect(
+        across((v) => v.z),
+        `seed ${seed}`,
+      ).toBeLessThan(0.03)
+    }
+  })
+
+  it('keeps its far roof as high as its near one, so it holds still as the viewer nears', () => {
+    for (const seed of [1, 2, 3]) {
+      const near = design(kind, looks, seed, false).parts
+      const far = design(kind, looks, seed, true).parts
+      // Up close the roof is the highest paint or livery, or on a cab the top of its sign.
+      const roof = Math.max(
+        ...[looks.paint, looks.livery, looks.sign].flatMap((look) =>
+          vertices(near, look).map((v) => v.y),
+        ),
+      )
+      expect(Math.max(...vertices(far, looks.paint).map((v) => v.y)), `seed ${seed}`).toBeCloseTo(
+        roof,
+        6,
+      )
+    }
+  })
+})
