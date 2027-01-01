@@ -86,6 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fences with three or more rails now keep their rails evenly spaced above
+  the ground; one- and two-rail fences are unchanged.
+
 - A `Person`'s skin keeps its warm, wrapped light on three.js r186 and later,
   which moved the shader line the wrap is spliced into. If a release moves it
   again, the skin falls back to plain shading and says so once in the console.
