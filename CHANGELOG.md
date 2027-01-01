@@ -86,6 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The workshop's `?src=` accepts a relative address such as `/my.world.json`,
+  resolved against the page, as well as a full URL.
 - `runek init`, `runek add`, and `runek diff` now resolve an absolute `--dir`
   directly instead of joining it under the current working directory.
 - A `Person`'s skin keeps its warm, wrapped light on three.js r186 and later,
