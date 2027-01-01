@@ -86,7 +86,12 @@ describe('writeFiles', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'runek-cwd-'))
     const absDir = mkdtempSync(join(tmpdir(), 'runek-abs-'))
     try {
-      const result = writeFiles(cwd, absDir, [{ path: 'Bench.tsx', content: 'export {}' }], true)
+      const result = writeFiles(
+        cwd,
+        absDir,
+        [{ path: 'Bench.tsx', type: 'component', content: 'export {}' }],
+        true,
+      )
       expect(result.written).toEqual(['Bench.tsx'])
       expect(existsSync(join(absDir, 'Bench.tsx'))).toBe(true)
       expect(readFileSync(join(absDir, 'Bench.tsx'), 'utf8')).toBe('export {}')
