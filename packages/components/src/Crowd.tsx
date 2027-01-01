@@ -195,13 +195,11 @@ export function Crowd({
   }, [paths, seed, total, slow, fast, spread, unit])
 
   const made = useMemo(() => {
-    const coat = coatGeometry().scale(unit, unit, unit)
+    // Instance matrices scale these metre-sized parts by the world unit.
+    const coat = coatGeometry()
     // A leg hangs from its top, so it swings about the hip.
-    const leg = shade(
-      new BoxGeometry(0.1 * unit, 0.5 * unit, 0.12 * unit).translate(0, -0.25 * unit, 0),
-      1,
-    )
-    const tag = new BoxGeometry(0.05 * unit, 0.03 * unit, 0.02 * unit)
+    const leg = shade(new BoxGeometry(0.1, 0.5, 0.12).translate(0, -0.25, 0), 1)
+    const tag = new BoxGeometry(0.05, 0.03, 0.02)
     const cloth = new MeshStandardMaterial({
       color: '#ffffff',
       vertexColors: true,
@@ -210,7 +208,7 @@ export function Crowd({
     })
     const light = new MeshBasicMaterial({ color: '#ffffff', toneMapped: false })
     return { coat, leg, tag, cloth, light }
-  }, [unit])
+  }, [])
   useEffect(
     () => () => {
       for (const part of Object.values(made)) part.dispose()
