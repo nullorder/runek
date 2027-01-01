@@ -33,7 +33,7 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `length` | `number` | `3` | Length along local X, in units, rounded to whole units. |
-| `unitWidth` | `number` | `0.6` | One unit's width, in units. |
+| `unitWidth` | `number` | `0.6` | One unit's width, in units. At least 0.1. |
 | `height` | `number` | `0.9` | Worktop height, in units. |
 | `depth` | `number` | `0.6` | Depth along local Z, in units. The fronts face +Z. |
 | `sink` | `number` |  | Which unit, counted from the -X end, holds the sink. |

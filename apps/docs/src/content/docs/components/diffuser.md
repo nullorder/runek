@@ -32,9 +32,9 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 
 | Prop | Type | Default | Description |
 |---|---|---|---|
-| `width` | `number` | `1.2` | Width, in units. |
+| `width` | `number` | `1.2` | At least 0.1. |
 | `height` | `number` | `1.2` | Height, in units. |
-| `cells` | `number` | `11` | Blocks across; the rows follow from the height. |
+| `cells` | `number` | `11` | Blocks across, a whole number from 1; the rows follow from the height. |
 | `depth` | `number` | `0.2` | The deepest block, in units. |
 | `color` | `color` | palette `wood` | Defaults to the world palette's `wood` slot. |
 | `position` | `[x, y, z]` | `[0, 0, 0]` | Position [x, y, z] in units (1 unit = 1 m, Y-up). |

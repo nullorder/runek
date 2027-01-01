@@ -3,9 +3,10 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { type InstancedMesh, Object3D } from 'three'
 
 export interface DiffuserProps extends WorldComponentProps {
+  /** At least 0.1. */
   width?: number
   height?: number
-  /** Blocks across; the rows follow from the height. */
+  /** Blocks across, a whole number from 1; the rows follow from the height. */
   cells?: number
   /** The deepest block, in units. */
   depth?: number
@@ -19,6 +20,13 @@ const PRIME = 11
  *  pattern a QRD diffuser is cut to so it scatters sound evenly. */
 function residues(offset: number): number[] {
   return Array.from({ length: PRIME }, (_, n) => ((n + offset) * (n + offset)) % PRIME)
+}
+
+/** The grid of square blocks for a panel, with the block `size` in units. */
+export function diffuserGrid(width: number, height: number, cells: number) {
+  const columns = Math.max(1, Math.round(cells))
+  const size = Math.max(0.1, width) / columns
+  return { columns, rows: Math.max(1, Math.round(height / size)), size }
 }
 
 /**
@@ -42,9 +50,9 @@ export function Diffuser({
     back: { slot: 'wood', color: palette.woodDark, roughness: 0.9 },
     block: { slot: 'wood', color: color ?? palette.wood, roughness: 0.75 },
   })
-  const W = width * unit
-  const cell = W / cells
-  const rows = Math.max(1, Math.round((height * unit) / cell))
+  const { columns, rows, size } = diffuserGrid(width, height, cells)
+  const cell = size * unit
+  const W = columns * cell
   const H = rows * cell
   const back = 0.02 * unit
   const ref = useRef<InstancedMesh>(null)
@@ -54,7 +62,7 @@ export function Diffuser({
     const out: { x: number; y: number; d: number }[] = []
     for (let r = 0; r < rows; r++) {
       const seq = residues(Math.floor(next() * PRIME) + r)
-      for (let c = 0; c < cells; c++) {
+      for (let c = 0; c < columns; c++) {
         out.push({
           x: -W / 2 + cell * (c + 0.5),
           y: -H / 2 + cell * (r + 0.5),
@@ -63,7 +71,7 @@ export function Diffuser({
       }
     }
     return out
-  }, [seed, rows, cells, cell, W, H, depth, unit])
+  }, [seed, rows, columns, cell, W, H, depth, unit])
 
   useLayoutEffect(() => {
     const mesh = ref.current
