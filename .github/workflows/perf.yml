@@ -1,19 +1,33 @@
 # Render-performance budget: build the docs site and run scripts/perf.mjs, which fails when the
 # library world goes over scripts/perf-budget.json. The runner has no GPU, so this enforces the
 # counters (draw calls, scene passes, lights, shadow casters, allocations), not frame rates.
+#
+# It takes about 20 minutes, so it runs on main, by hand, and on pull requests with the
+# `performance` label: when the label is added, and on each push while it is there.
 name: Perf budget
 
 on:
-  pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, synchronize, reopened]
 
 permissions:
   contents: read
 
 jobs:
   perf:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'performance') ||
+      (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'performance'))
+    # A new push to a pull request replaces the run before it. Runs on main all finish.
+    concurrency:
+      group: perf-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       # Full history: the docs build (sync-registry.mjs) reads every release tag's registry/.
       - uses: actions/checkout@v4
