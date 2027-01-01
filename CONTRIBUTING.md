@@ -93,8 +93,9 @@ Dependency direction is one-way: `app → components → core`.
    ```
 
    Every component lands in the library's gallery hall, so `just perf` shows what it adds
-   per frame. CI runs it on pull requests. If it goes over, cut the cost (instancing, fewer
-   shadow casters, no extra scene passes) before raising the budget, and say why in the PR.
+   per frame. CI runs it on `main`, and on pull requests a maintainer labels `performance`. If it
+   goes over, cut the cost (instancing, fewer shadow casters, no extra scene passes) before
+   raising the budget, and say why in the PR.
 
 ## Conventions
 
@@ -120,6 +121,7 @@ Improving the measurement is just as welcome: a new view (a crowd, a large outdo
 
 - Keep PRs focused; one component or one concern per PR.
 - `just check` must be green, and `just perf` within budget.
+- CI runs lint, types and tests on every pull request. It doesn't build the packages or the docs, so run `just check` yourself too.
 - Log user-facing changes in [`CHANGELOG.md`](./CHANGELOG.md) under **[Unreleased]**, in the matching [Keep a Changelog](https://keepachangelog.com) category (Added / Changed / Fixed / Removed). A new component is one **Added** line; internal-only chores can skip this.
 - Write self-contained commit messages and PR descriptions — assume the reader has no internal context.
 - By contributing, you agree your work is licensed under the project's [MIT license](./LICENSE).
