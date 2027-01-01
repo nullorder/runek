@@ -54,10 +54,12 @@ export function Fence({
     }))
   }, [L, postSpacing, seed, unit])
 
-  const railYs = useMemo(
-    () => Array.from({ length: rails }, (_, i) => h * (0.85 - i * 0.42)),
-    [rails, h],
-  )
+  const railYs = useMemo(() => {
+    const count = Math.floor(rails)
+    // Keep the original one- and two-rail layout; spread extra rails within the post height.
+    const step = count > 2 ? 0.7 / (count - 1) : 0.42
+    return Array.from({ length: count }, (_, i) => h * (0.85 - i * step))
+  }, [rails, h])
 
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={rotation}>
