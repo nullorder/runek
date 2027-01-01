@@ -102,6 +102,40 @@ export interface DialogueIssue {
  *  no `id`, and lines nothing leads to. */
 export function checkDialogue(lines: readonly DialogueLine[]): DialogueIssue[] {
   const issues: DialogueIssue[] = []
+  const record = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+  const add = (path: DialogueIssue['path'], message: string) =>
+    issues.push({ path, message, severity: 'error' })
+  for (const [index, value] of (lines as readonly unknown[]).entries()) {
+    if (typeof value === 'string') continue
+    if (!record(value)) {
+      add([index], 'A line is a string or an object with "say".')
+      continue
+    }
+    if (value.id !== undefined && typeof value.id !== 'string')
+      add([index, 'id'], 'A line id is a string.')
+    if (value.goto !== undefined && typeof value.goto !== 'string')
+      add([index, 'goto'], 'A goto is a string.')
+    if (value.choices === undefined) continue
+    if (!Array.isArray(value.choices)) {
+      add([index, 'choices'], 'Choices are a list of answers.')
+      continue
+    }
+    for (const [choiceIndex, choice] of value.choices.entries()) {
+      const path = [index, 'choices', choiceIndex]
+      if (!record(choice)) {
+        add(path, 'An answer is an object with "id" and "label".')
+        continue
+      }
+      if (typeof choice.label !== 'string')
+        add([...path, 'label'], 'An answer needs a string "label".')
+      if (choice.goto !== undefined && typeof choice.goto !== 'string')
+        add([...path, 'goto'], 'A goto is a string.')
+    }
+  }
+  // The graph checks below assume lines and choices have their declared shape. Report malformed
+  // inputs first, without navigating them or hiding an exception from the caller.
+  if (issues.length) return issues
   const ids = new Map<string, number>()
   lines.forEach((line, i) => {
     if (typeof line === 'string') return

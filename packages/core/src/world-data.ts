@@ -210,92 +210,136 @@ export function serializeWorld(data: WorldData): string {
   return `${JSON.stringify(out, null, 2)}\n`
 }
 
-/** Parse and lightly validate world JSON text. Throws on an unsupported shape. */
-export function parseWorld(json: string): WorldData {
-  const data = JSON.parse(json) as WorldData
-  if (data.version !== 1) {
-    throw new Error(
-      `Unsupported world version: ${JSON.stringify((data as { version?: unknown }).version)}`,
-    )
+type ShapeIssue = { path: (string | number)[]; message: string }
+
+export const isWorldObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const finite = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value)
+
+/** Structural checks shared by the loader and the authoring tools. These do not depend on the
+ * component registry: unknown components and props are a separate authoring concern. */
+export function worldShapeIssues(value: unknown): ShapeIssue[] {
+  const issues: ShapeIssue[] = []
+  const add = (path: ShapeIssue['path'], message: string) => issues.push({ path, message })
+  if (!isWorldObject(value)) {
+    add([], 'A world is a JSON object: { "version": 1, "nodes": [...] }.')
+    return issues
   }
-  if (!Array.isArray(data.nodes)) {
-    throw new Error('World data must have a "nodes" array')
+  if (value.version !== 1) add(['version'], 'Expected "version": 1.')
+  if (!Array.isArray(value.nodes)) add(['nodes'], 'Expected a "nodes" array.')
+  if (value.meta !== undefined) {
+    if (!isWorldObject(value.meta)) add(['meta'], 'World "meta" must be an object.')
+    else if (value.meta.authors !== undefined && !Array.isArray(value.meta.authors))
+      add(['meta', 'authors'], 'World "meta.authors" must be an array.')
   }
-  if (data.meta !== undefined) {
-    const meta = data.meta as unknown
-    if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) {
-      throw new Error('World "meta" must be an object')
-    }
-    if ((meta as WorldMeta).authors !== undefined && !Array.isArray((meta as WorldMeta).authors)) {
-      throw new Error('World "meta.authors" must be an array')
-    }
-  }
-  if (data.time !== undefined && typeof data.time !== 'string') {
-    throw new Error('World "time" must be an "HH:MM" string')
-  }
-  if (data.timezone !== undefined && typeof data.timezone !== 'string') {
-    throw new Error('World "timezone" must be a string')
-  }
-  if (data.avatar !== undefined && !['first', 'third', 'overhead'].includes(data.avatar)) {
-    throw new Error('World "avatar" must be "first", "third", or "overhead"')
-  }
-  if (data.touch !== undefined && !isWorldTouch(data.touch)) {
-    throw new Error('World "touch" must be true, false, or { "hand": "left" | "right" }')
-  }
-  if (data.ground !== undefined && typeof data.ground !== 'number') {
-    throw new Error('World "ground" must be a number')
-  }
-  if (data.controls !== undefined) {
-    const controls = data.controls as unknown
-    if (typeof controls !== 'object' || controls === null || Array.isArray(controls)) {
-      throw new Error('World "controls" must be an object of action to key codes')
-    }
-    for (const keys of Object.values(controls as Record<string, unknown>)) {
-      if (!Array.isArray(keys) || keys.some((k) => typeof k !== 'string')) {
-        throw new Error('World "controls" values must be arrays of key-code strings')
+  if (
+    value.time !== undefined &&
+    (typeof value.time !== 'string' || !/^(?:[0-9]|[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value.time))
+  )
+    add(['time'], 'Time is "HH:MM" (24h), e.g. "18:30".')
+  if (value.timezone !== undefined && typeof value.timezone !== 'string')
+    add(['timezone'], 'World "timezone" must be a string.')
+  if (
+    value.avatar !== undefined &&
+    !['first', 'third', 'overhead'].includes(value.avatar as string)
+  )
+    add(['avatar'], 'Avatar is "first", "third" or "overhead".')
+  if (value.touch !== undefined && !isWorldTouch(value.touch))
+    add(['touch'], 'Touch is true, false, or { "hand": "left" } (or "right").')
+  if (value.unit !== undefined && (!finite(value.unit) || value.unit <= 0))
+    add(['unit'], 'World "unit" is a positive number.')
+  if (value.ground !== undefined && !finite(value.ground))
+    add(['ground'], 'World "ground" is a number.')
+  if (
+    value.gravity !== undefined &&
+    (!Array.isArray(value.gravity) || value.gravity.length !== 3 || !value.gravity.every(finite))
+  )
+    add(['gravity'], 'Gravity is [x, y, z] (numbers).')
+  if (value.palette !== undefined && !isWorldObject(value.palette))
+    add(['palette'], 'World "palette" is an object of color slots.')
+  if (value.controls !== undefined) {
+    if (!isWorldObject(value.controls))
+      add(['controls'], 'World "controls" must be an object of action to key codes.')
+    else
+      for (const [action, keys] of Object.entries(value.controls)) {
+        if (!Array.isArray(keys) || keys.some((key) => typeof key !== 'string'))
+          add(['controls', action], 'World "controls" values must be arrays of key-code strings.')
       }
-    }
   }
-  if (data.fonts !== undefined) {
-    const fonts = data.fonts as unknown
-    if (typeof fonts !== 'object' || fonts === null || Array.isArray(fonts)) {
-      throw new Error('World "fonts" must be an object of role to font URL')
-    }
-    for (const [role, value] of Object.entries(fonts as Record<string, unknown>)) {
-      const urls = role === 'fallback' && Array.isArray(value) ? value : [value]
-      if (urls.some((url) => typeof url !== 'string')) {
-        throw new Error('World "fonts" values must be font URL strings')
+  if (value.fonts !== undefined) {
+    if (!isWorldObject(value.fonts))
+      add(['fonts'], 'World "fonts" must be an object of role to font URL.')
+    else
+      for (const [role, font] of Object.entries(value.fonts)) {
+        const urls = role === 'fallback' && Array.isArray(font) ? font : [font]
+        if (urls.some((url) => typeof url !== 'string'))
+          add(
+            ['fonts', role],
+            role === 'fallback'
+              ? 'Fallback is a font URL or a list of them.'
+              : 'A font role is a font URL.',
+          )
       }
-    }
   }
-  if (data.stream !== undefined && !isStreamSetting(data.stream)) {
-    throw new Error(`World "stream": ${STREAM_SETTING_HINT}`)
+  if (value.stream !== undefined && !isStreamSetting(value.stream))
+    add(['stream'], STREAM_SETTING_HINT)
+  if (value.lod !== undefined && !isLodSetting(value.lod)) add(['lod'], LOD_SETTING_HINT)
+  if (value.luminance !== undefined) {
+    if (!isWorldObject(value.luminance))
+      add(['luminance'], 'World "luminance" must be an object of level to number.')
+    else
+      for (const [level, number] of Object.entries(value.luminance)) {
+        if (!finite(number)) add(['luminance', level], 'World "luminance" values must be numbers.')
+      }
   }
-  if (data.lod !== undefined && !isLodSetting(data.lod)) {
-    throw new Error(`World "lod": ${LOD_SETTING_HINT}`)
-  }
-  if (data.luminance !== undefined) {
-    const luminance = data.luminance as unknown
-    if (typeof luminance !== 'object' || luminance === null || Array.isArray(luminance)) {
-      throw new Error('World "luminance" must be an object of level to number')
-    }
-    for (const value of Object.values(luminance as Record<string, unknown>)) {
-      if (typeof value !== 'number') throw new Error('World "luminance" values must be numbers')
-    }
-  }
-  validateAnchors(data.nodes)
-  return data
+  if (
+    value.fog !== undefined &&
+    (!isWorldObject(value.fog) ||
+      typeof value.fog.color !== 'string' ||
+      !finite(value.fog.near) ||
+      !finite(value.fog.far))
+  )
+    add(['fog'], 'Fog is { "color": "#…", "near": n, "far": n }.')
+  return issues
 }
 
-function validateAnchors(nodes: WorldNode[]): void {
-  for (const node of nodes) {
-    if (node.anchor !== undefined && node.anchor !== 'ground' && node.anchor !== 'surface') {
-      throw new Error(
-        `Node "anchor" must be "ground" or "surface" (got ${JSON.stringify(node.anchor)})`,
-      )
-    }
-    if (node.children) validateAnchors(node.children)
+export function nodeShapeIssues(node: unknown, path: ShapeIssue['path']): ShapeIssue[] {
+  const issues: ShapeIssue[] = []
+  const add = (key: string, message: string) => issues.push({ path: [...path, key], message })
+  if (!isWorldObject(node)) return [{ path, message: 'A node is an object with a "type".' }]
+  if (typeof node.type !== 'string' || node.type === '')
+    return [{ path, message: 'A node needs a "type" (a component name).' }]
+  if (node.id !== undefined && (typeof node.id !== 'string' || node.id === ''))
+    add('id', 'Node "id" must be a nonempty string.')
+  if (node.anchor !== undefined && node.anchor !== 'ground' && node.anchor !== 'surface')
+    add('anchor', 'Anchor is "ground" or "surface".')
+  if (node.props !== undefined && !isWorldObject(node.props)) add('props', '"props" is an object.')
+  if (node.children !== undefined && !Array.isArray(node.children))
+    add('children', '"children" is an array of nodes.')
+  return issues
+}
+
+/** Parse and lightly validate world JSON text. Throws on an unsupported shape. */
+export function parseWorld(json: string): WorldData {
+  const value: unknown = JSON.parse(json)
+  const fail = (issue: ShapeIssue) => {
+    throw new Error(`${issue.path.join('.') || 'World'}: ${issue.message}`)
   }
+  const first = worldShapeIssues(value)[0]
+  if (first) fail(first)
+  const data = value as WorldData
+  const walk = (nodes: WorldNode[], path: ShapeIssue['path']) => {
+    nodes.forEach((node, index) => {
+      const at = [...path, index]
+      const issue = nodeShapeIssues(node, at)[0]
+      if (issue) fail(issue)
+      if (node.children) walk(node.children, [...at, 'children'])
+    })
+  }
+  walk(data.nodes, ['nodes'])
+  return data
 }
 
 /** Collect every existing node id in the tree into `into`. */
