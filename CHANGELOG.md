@@ -86,7 +86,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- World validation reports malformed structure, dialogue entries and nested component props instead of throwing or silently accepting them. The loader shares the structural checks with the workshop and CLI.
+- `runek init`, `runek add`, and `runek diff` now resolve an absolute `--dir`
+  directly instead of joining it under the current working directory.
+- **Breaking:** `parseWorld` now rejects malformed worlds that could previously
+  load: out-of-range or malformed `time`, nonpositive or non-finite `unit`,
+  `gravity` other than three finite numbers, non-object `palette`, malformed
+  `fog` (string color and finite near/far required), non-finite `ground` or
+  `luminance` values, nodes without a nonempty string `type`, non-string node
+  `id`, non-object `props` (including `null`), and non-array `children`
+  (including `null`). Empty string ids still load as before and now produce
+  a validation warning. The loader shares structural checks with the workshop
+  and CLI; authoring validation also reports malformed dialogue entries and
+  nested component props instead of throwing or silently accepting them.
 
 - A `Person`'s skin keeps its warm, wrapped light on three.js r186 and later,
   which moved the shader line the wrap is spliced into. If a release moves it

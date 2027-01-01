@@ -311,8 +311,7 @@ export function nodeShapeIssues(node: unknown, path: ShapeIssue['path']): ShapeI
   if (!isWorldObject(node)) return [{ path, message: 'A node is an object with a "type".' }]
   if (typeof node.type !== 'string' || node.type === '')
     return [{ path, message: 'A node needs a "type" (a component name).' }]
-  if (node.id !== undefined && (typeof node.id !== 'string' || node.id === ''))
-    add('id', 'Node "id" must be a nonempty string.')
+  if (node.id !== undefined && typeof node.id !== 'string') add('id', 'Node "id" must be a string.')
   if (node.anchor !== undefined && node.anchor !== 'ground' && node.anchor !== 'surface')
     add('anchor', 'Anchor is "ground" or "surface".')
   if (node.props !== undefined && !isWorldObject(node.props)) add('props', '"props" is an object.')

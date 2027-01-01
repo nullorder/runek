@@ -62,8 +62,9 @@ describe('world structural checks', () => {
     [world({ time: '12:60' }), ['time']],
     [world({ nodes: [null] }), ['nodes', 0]],
     [world({ nodes: [{ type: 'Group', id: 5 }] }), ['nodes', 0, 'id']],
-    [world({ nodes: [{ type: 'Group', id: '' }] }), ['nodes', 0, 'id']],
     [world({ nodes: [{ type: 'Group', children: { a: 0 } }] }), ['nodes', 0, 'children']],
+    [world({ nodes: [{ type: 'Group', children: null }] }), ['nodes', 0, 'children']],
+    [world({ fog: { color: '#fff', near: 1, far: null } }), ['fog']],
     [
       world({ nodes: [{ type: 'Group', children: [{ type: 'Group', anchor: 'x' }] }] }),
       ['nodes', 0, 'children', 0, 'anchor'],
@@ -138,16 +139,36 @@ describe('safe component and prop lookup', () => {
       ['nodes', 0, 'props', 'outfit', 'count'],
     ])
   })
-  it('does not repeat duplicate-id diagnostics on already invalid blank ids', () => {
+  it('loads empty ids and warns once at each exact path, including nested nodes', () => {
     const data = world({
       nodes: [
         { type: 'Group', id: '' },
-        { type: 'Group', id: '' },
+        { type: 'Group', children: [{ type: 'Group', id: '' }] },
+        { type: 'Group' },
+        { type: 'Group', id: 'existing' },
       ],
     })
-    expect(validateWorld(data, schema).map((issue) => issue.path)).toEqual([
-      ['nodes', 0, 'id'],
-      ['nodes', 1, 'id'],
+    expect(parseWorld(JSON.stringify(data))).toEqual(data)
+    expect(validateWorld(data, schema)).toEqual([
+      expect.objectContaining({ path: ['nodes', 0, 'id'], severity: 'warning' }),
+      expect.objectContaining({
+        path: ['nodes', 1, 'children', 0, 'id'],
+        severity: 'warning',
+      }),
+    ])
+  })
+  it('continues to reject duplicate nonempty ids even with empty ids present', () => {
+    const data = world({
+      nodes: [
+        { type: 'Group', id: 'same' },
+        { type: 'Group', id: '' },
+        { type: 'Group', id: 'same' },
+      ],
+    })
+    expect(parseWorld(JSON.stringify(data))).toEqual(data)
+    expect(validateWorld(data, schema)).toEqual([
+      expect.objectContaining({ path: ['nodes', 1, 'id'], severity: 'warning' }),
+      expect.objectContaining({ path: ['nodes', 2, 'id'], severity: 'error' }),
     ])
   })
   it('reports bad array, tuple, object and union members at their paths', () => {

@@ -242,7 +242,13 @@ export function validateWorld(
             severity: 'warning',
           })
       }
-      if (typeof node.id === 'string' && node.id !== '') {
+      if (node.id === '') {
+        issues.push({
+          path: [...path, 'id'],
+          message: 'Node "id" is empty.',
+          severity: 'warning',
+        })
+      } else if (typeof node.id === 'string') {
         if (ids.has(node.id))
           issues.push({
             path: [...path, 'id'],

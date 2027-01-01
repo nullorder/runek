@@ -219,7 +219,7 @@ function init(opts: Options): void {
   if (opts.dir) config.dir = opts.dir
 
   writeConfig(cwd, config)
-  mkdirSync(join(cwd, config.dir), { recursive: true })
+  mkdirSync(resolve(cwd, config.dir), { recursive: true })
 
   console.log(`${green('✓')} wrote ${CONFIG_HINT}`)
   console.log(`${green('✓')} created ${cyan(config.dir)}`)
@@ -262,7 +262,7 @@ async function add(names: string[], opts: Options): Promise<void> {
   for (const path of skipped)
     console.log(`  ${yellow('•')} ${config.dir}/${path} ${dim('(exists, skipped)')}`)
   if (skipped.length > 0) console.log(dim('  pass --overwrite to replace skipped files'))
-  recordInstalls(cwd, join(cwd, config.dir), manifests, registry.version ?? null)
+  recordInstalls(cwd, resolve(cwd, config.dir), manifests, registry.version ?? null)
 
   const deps = collectDependencies(manifests)
   if (deps.length === 0) {
@@ -322,7 +322,7 @@ async function planFor(names: string[], opts: Options): Promise<Planned> {
   const cwd = process.cwd()
   const config = readConfig(cwd)
   const dir = opts.dir ?? config.dir
-  const componentDir = join(cwd, dir)
+  const componentDir = resolve(cwd, dir)
   const registry = await registryFor(opts, cwd)
   const lock = readLock(cwd)
   const plan = await planProject({
