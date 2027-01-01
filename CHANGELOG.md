@@ -86,6 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `runek init`, `runek add`, and `runek diff` now resolve an absolute `--dir`
+  directly instead of joining it under the current working directory.
 - A `Person`'s skin keeps its warm, wrapped light on three.js r186 and later,
   which moved the shader line the wrap is spliced into. If a release moves it
   again, the skin falls back to plain shading and says so once in the console.
