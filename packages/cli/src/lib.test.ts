@@ -1,6 +1,9 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { cliVersion, collectDependencies, installCommand, resolveItems } from './lib.ts'
+import { cliVersion, collectDependencies, installCommand, resolveItems, writeFiles } from './lib.ts'
 
 const localRegistry = fileURLToPath(new URL('../../../registry', import.meta.url))
 
@@ -75,5 +78,21 @@ describe('cliVersion', () => {
   it("reads the CLI's package.json", async () => {
     const pkg = await import('../package.json', { with: { type: 'json' } })
     expect(cliVersion()).toBe(pkg.default.version)
+  })
+})
+
+describe('writeFiles', () => {
+  it('resolves an absolute dir directly instead of joining it under cwd', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'runek-cwd-'))
+    const absDir = mkdtempSync(join(tmpdir(), 'runek-abs-'))
+    try {
+      const result = writeFiles(cwd, absDir, [{ path: 'Bench.tsx', content: 'export {}' }], true)
+      expect(result.written).toEqual(['Bench.tsx'])
+      expect(existsSync(join(absDir, 'Bench.tsx'))).toBe(true)
+      expect(readFileSync(join(absDir, 'Bench.tsx'), 'utf8')).toBe('export {}')
+    } finally {
+      rmSync(cwd, { recursive: true, force: true })
+      rmSync(absDir, { recursive: true, force: true })
+    }
   })
 })

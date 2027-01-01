@@ -188,7 +188,7 @@ export function writeFiles(
 ): WriteResult {
   const result: WriteResult = { written: [], skipped: [] }
   for (const file of files) {
-    const dest = join(cwd, dir, file.path)
+    const dest = join(resolve(cwd, dir), file.path)
     if (existsSync(dest) && !overwrite) {
       result.skipped.push(file.path)
       continue
