@@ -80,6 +80,17 @@ describe('controls', () => {
     })
   })
 
+  it('uses whole nonnegative values up to the default counts for the Rain particle sliders', () => {
+    for (const [name, max] of Object.entries({ streaks: 8000, splashes: 400, flakes: 4000 })) {
+      expect(numberRange('Rain', name, SCHEMA.Rain.props[name])).toEqual({
+        min: 0,
+        max,
+        step: 1,
+        integer: true,
+      })
+    }
+  })
+
   it('builds empty values and matches union variants', () => {
     const union: Extract<PropType, { type: 'union' }> = {
       type: 'union',

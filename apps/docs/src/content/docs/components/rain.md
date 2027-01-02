@@ -35,9 +35,9 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 | `position` | `[x, y, z]` |  | Accepted for the component contract. Rain follows the camera, so it has no place of its own. |
 | `rotation` | `[x, y, z]` |  | Accepted for the component contract. |
 | `seed` | `number` |  | Seeds where each streak, splash and flake starts. |
-| `streaks` | `number` |  | Streaks in the air around the camera when it rains its hardest. Lighter rain draws fewer. |
-| `splashes` | `number` |  | Splashes on the ground around the camera in the heaviest rain, 0 for none. |
-| `flakes` | `number` |  | Snowflakes in the air around the camera when it snows its hardest, 0 for none. |
+| `streaks` | `number` |  | Number of streaks in the air around the camera when it rains its hardest. Rounded to a whole number, minimum 0. Lighter rain draws fewer. |
+| `splashes` | `number` |  | Number of splashes on the ground around the camera in the heaviest rain. Rounded to a whole number, minimum 0. |
+| `flakes` | `number` |  | Number of snowflakes in the air around the camera when it snows its hardest. Rounded to a whole number, minimum 0. |
 | `ripples` | `boolean` |  | Ring the puddles of every `WetStreet`. |
 | `weather` | `function` (code only) |  | The weather now, asked every frame: `weatherAt` on a clock, most often. Left out, it rains hard and steadily and the streets stay soaked. JSX only. |
 | `bounds` | `[number, number, number, number]` |  | The part of the world rain can fall on, [minX, minZ, maxX, maxZ] in units. Outside it, rain falls through everything. |
