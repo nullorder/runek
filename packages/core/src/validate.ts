@@ -1,11 +1,22 @@
 import { missingGlyphs } from './coverage.ts'
 import { checkDialogue, type DialogueLine } from './dialogue/state.ts'
-import { isLodSetting, LOD_SETTING_HINT } from './lod-setting.ts'
 import { DEFAULT_LUMINANCE } from './luminance.ts'
 import { DEFAULT_PALETTE } from './palette.ts'
-import { describeType, isCodeOnly, matches, type SchemaMap } from './prop-schema.ts'
-import { isStreamSetting, STREAM_SETTING_HINT } from './stream-setting.ts'
-import { isWorldTouch } from './world-data.ts'
+import {
+  type ComponentSchema,
+  describeType,
+  isCodeOnly,
+  matches,
+  type ObjectDef,
+  type PropType,
+  type SchemaMap,
+} from './prop-schema.ts'
+import {
+  isWorldObject as isObj,
+  type JsonValue,
+  nodeShapeIssues,
+  worldShapeIssues,
+} from './world-data.ts'
 import { checkZones } from './zone-check.ts'
 
 export type JsonPath = (string | number)[]
@@ -74,8 +85,57 @@ const mean = (name: string, candidates: string[]) => {
   return s ? ` Did you mean "${s}"?` : ''
 }
 
-const isObj = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v)
+/** Find the first mismatched element, rather than only checking a container's outer shape. */
+function propMismatch(
+  type: PropType,
+  value: JsonValue | undefined,
+  defs: Record<string, ObjectDef>,
+  path: JsonPath,
+): { type: PropType; path: JsonPath } | undefined {
+  if (type.type === 'union') {
+    let best: { type: PropType; path: JsonPath } | undefined
+    for (const variant of type.variants) {
+      const mismatch = propMismatch(variant, value, defs, path)
+      if (!mismatch) return undefined
+      if (!best || mismatch.path.length > best.path.length) best = mismatch
+    }
+    return best && best.path.length > path.length ? best : { type, path }
+  }
+  // JSON text can contain an exponent that overflows to Infinity. Reject it for numeric props
+  // without changing the workshop inspector's shallow `matches` type selection.
+  if (type.type === 'number' && typeof value === 'number' && !Number.isFinite(value))
+    return { type, path }
+  if (type.type === 'vec3' && Array.isArray(value) && value.length === 3) {
+    for (const [index, item] of value.entries()) {
+      if (typeof item !== 'number' || !Number.isFinite(item))
+        return { type: { type: 'number' }, path: [...path, index] }
+    }
+    return undefined
+  }
+  if (!matches(type, value)) return { type, path }
+  if (Array.isArray(value)) {
+    if (type.type === 'array' || type.type === 'tuple') {
+      for (const [index, item] of value.entries()) {
+        const mismatch = propMismatch(
+          type.type === 'array' ? type.items : type.items[index],
+          item,
+          defs,
+          [...path, index],
+        )
+        if (mismatch) return mismatch
+      }
+    }
+  }
+  if (type.type === 'object' && isObj(value) && Object.hasOwn(defs, type.ref)) {
+    for (const [key, prop] of Object.entries(defs[type.ref].props)) {
+      const item = Object.hasOwn(value, key) ? (value[key] as JsonValue) : undefined
+      if (item === undefined && prop.optional) continue
+      const mismatch = propMismatch(prop, item, defs, [...path, key])
+      if (mismatch) return mismatch
+    }
+  }
+  return undefined
+}
 
 /** Check parsed world JSON against the component schemas. Structural problems are errors (the
  *  world can't load); prop problems are warnings (it still renders, just maybe not as meant). */
@@ -86,18 +146,11 @@ export function validateWorld(
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   const types = [...Object.keys(schema), 'Group', 'Zone', ...custom]
-  if (!isObj(data))
-    return [
-      {
-        path: [],
-        message: 'A world is a JSON object: { "version": 1, "nodes": [...] }.',
-        severity: 'error',
-      },
-    ]
-  if (data.version !== 1)
-    issues.push({ path: ['version'], message: 'Expected "version": 1.', severity: 'error' })
-  if (!Array.isArray(data.nodes))
-    issues.push({ path: ['nodes'], message: 'Expected a "nodes" array.', severity: 'error' })
+  const shape = worldShapeIssues(data).map(
+    (issue): ValidationIssue => ({ ...issue, severity: 'error' }),
+  )
+  issues.push(...shape.filter((issue) => issue.path[0] !== 'fonts' || issue.path.length === 1))
+  if (!isObj(data)) return issues
   for (const key of Object.keys(data)) {
     if (!WORLD_KEYS.includes(key))
       issues.push({
@@ -106,37 +159,6 @@ export function validateWorld(
         message: `Unknown world field "${key}".${mean(key, WORLD_KEYS)}`,
         severity: 'warning',
       })
-  }
-  if (
-    data.time !== undefined &&
-    (typeof data.time !== 'string' || !/^\d{1,2}:\d{2}$/.test(data.time))
-  ) {
-    issues.push({
-      path: ['time'],
-      message: 'Time is "HH:MM" (24h), e.g. "18:30".',
-      severity: 'error',
-    })
-  }
-  if (
-    data.avatar !== undefined &&
-    !['first', 'third', 'overhead'].includes(data.avatar as string)
-  ) {
-    issues.push({
-      path: ['avatar'],
-      message: 'Avatar is "first", "third" or "overhead".',
-      severity: 'error',
-    })
-  }
-  if (data.touch !== undefined && !isWorldTouch(data.touch)) {
-    issues.push({
-      path: ['touch'],
-      message: 'Touch is true, false, or { "hand": "left" } (or "right").',
-      severity: 'error',
-    })
-  }
-  for (const key of ['unit', 'ground'] as const) {
-    if (data[key] !== undefined && typeof data[key] !== 'number')
-      issues.push({ path: [key], message: `"${key}" is a number.`, severity: 'error' })
   }
   if (isObj(data.palette)) {
     const slots = Object.keys(DEFAULT_PALETTE)
@@ -159,7 +181,7 @@ export function validateWorld(
   const fonts = isObj(data.fonts) ? data.fonts : {}
   if (isObj(data.fonts)) {
     const roles = ['display', 'body', 'fallback']
-    for (const [role, value] of Object.entries(data.fonts)) {
+    for (const role of Object.keys(data.fonts)) {
       if (!roles.includes(role))
         issues.push({
           path: ['fonts', role],
@@ -167,18 +189,7 @@ export function validateWorld(
           message: `Unknown font role "${role}".${mean(role, roles)}`,
           severity: 'warning',
         })
-      else if (
-        typeof value !== 'string' &&
-        !(role === 'fallback' && Array.isArray(value) && value.every((v) => typeof v === 'string'))
-      )
-        issues.push({
-          path: ['fonts', role],
-          message:
-            role === 'fallback'
-              ? 'Fallback is a font URL or a list of them.'
-              : 'A font role is a font URL.',
-          severity: 'error',
-        })
+      issues.push(...shape.filter((issue) => issue.path[0] === 'fonts' && issue.path[1] === role))
     }
   }
   if (isObj(data.luminance)) {
@@ -191,7 +202,7 @@ export function validateWorld(
           message: `Unknown luminance level "${level}".${mean(level, levels)}`,
           severity: 'warning',
         })
-      else if (typeof value !== 'number' || !(value >= 0))
+      else if (typeof value === 'number' && value < 0)
         issues.push({
           path: ['luminance', level],
           message: 'A luminance level is a number, 0 or more (1 is face value).',
@@ -199,9 +210,7 @@ export function validateWorld(
         })
     }
   }
-  if (data.stream !== undefined && !isStreamSetting(data.stream))
-    issues.push({ path: ['stream'], message: STREAM_SETTING_HINT, severity: 'error' })
-  else if (isObj(data.stream)) {
+  if (isObj(data.stream) && !shape.some((issue) => issue.path[0] === 'stream')) {
     const stream = data.stream as Record<string, unknown>
     for (const key of ['lod', 'budget'])
       if (stream[key] !== undefined)
@@ -212,41 +221,18 @@ export function validateWorld(
           severity: 'warning',
         })
   }
-  if (data.lod !== undefined && !isLodSetting(data.lod))
-    issues.push({ path: ['lod'], message: LOD_SETTING_HINT, severity: 'error' })
   issues.push(...checkZones(data.nodes))
-  if (data.fog !== undefined) {
-    const fog = data.fog
-    if (
-      !isObj(fog) ||
-      typeof fog.color !== 'string' ||
-      typeof fog.near !== 'number' ||
-      typeof fog.far !== 'number'
-    ) {
-      issues.push({
-        path: ['fog'],
-        message: 'Fog is { "color": "#…", "near": n, "far": n }.',
-        severity: 'error',
-      })
-    }
-  }
 
   const ids = new Set<string>()
   const walk = (nodes: unknown[], base: JsonPath) => {
     nodes.forEach((node, i) => {
       const path = [...base, i]
-      if (!isObj(node)) {
-        issues.push({ path, message: 'A node is an object with a "type".', severity: 'error' })
-        return
-      }
-      if (typeof node.type !== 'string') {
-        issues.push({
-          path,
-          message: 'A node needs a "type" (a component name).',
-          severity: 'error',
-        })
-        return
-      }
+      issues.push(
+        ...nodeShapeIssues(node, path).map(
+          (issue): ValidationIssue => ({ ...issue, severity: 'error' }),
+        ),
+      )
+      if (!isObj(node) || typeof node.type !== 'string' || node.type === '') return
       for (const key of Object.keys(node)) {
         if (!NODE_KEYS.includes(key))
           issues.push({
@@ -256,7 +242,13 @@ export function validateWorld(
             severity: 'warning',
           })
       }
-      if (typeof node.id === 'string') {
+      if (node.id === '') {
+        issues.push({
+          path: [...path, 'id'],
+          message: 'Node "id" is empty.',
+          severity: 'warning',
+        })
+      } else if (typeof node.id === 'string') {
         if (ids.has(node.id))
           issues.push({
             path: [...path, 'id'],
@@ -265,13 +257,6 @@ export function validateWorld(
           })
         ids.add(node.id)
       }
-      if (node.anchor !== undefined && node.anchor !== 'ground' && node.anchor !== 'surface') {
-        issues.push({
-          path: [...path, 'anchor'],
-          message: 'Anchor is "ground" or "surface".',
-          severity: 'error',
-        })
-      }
       if (!types.includes(node.type)) {
         issues.push({
           path: [...path, 'type'],
@@ -279,7 +264,15 @@ export function validateWorld(
           severity: 'warning',
         })
       }
-      const component = schema[node.type]
+      const component: ComponentSchema | undefined =
+        node.type === 'Group'
+          ? {
+              kind: 'component' as const,
+              props: { position: { type: 'vec3' as const }, rotation: { type: 'vec3' as const } },
+            }
+          : Object.hasOwn(schema, node.type)
+            ? schema[node.type]
+            : undefined
       if (
         data.stream &&
         base.length === 1 &&
@@ -292,16 +285,10 @@ export function validateWorld(
           severity: 'warning',
         })
       }
-      if (node.props !== undefined && !isObj(node.props)) {
-        issues.push({
-          path: [...path, 'props'],
-          message: '"props" is an object.',
-          severity: 'error',
-        })
-      } else if (component && isObj(node.props)) {
+      if (component && isObj(node.props)) {
         const known = Object.keys(component.props)
         for (const [key, value] of Object.entries(node.props)) {
-          const prop = component.props[key]
+          const prop = Object.hasOwn(component.props, key) ? component.props[key] : undefined
           if (!prop) {
             issues.push({
               path: [...path, 'props', key],
@@ -327,15 +314,17 @@ export function validateWorld(
               message: `"${value}" is not a hex color.`,
               severity: 'warning',
             })
-          } else if (!matches(prop, value as never)) {
-            issues.push({
-              path: [...path, 'props', key],
-              message: `"${key}" expects ${describeType(prop)}.`,
-              severity: 'warning',
-            })
           } else if (key === 'dialogue' && Array.isArray(value)) {
             for (const issue of checkDialogue(value as DialogueLine[]))
               issues.push({ ...issue, path: [...path, 'props', 'dialogue', ...issue.path] })
+          } else {
+            const mismatch = propMismatch(prop, value as JsonValue, component.defs ?? {}, [])
+            if (mismatch)
+              issues.push({
+                path: [...path, 'props', key, ...mismatch.path],
+                message: `"${key}" expects ${describeType(mismatch.type)}.`,
+                severity: 'warning',
+              })
           }
         }
       }
@@ -361,15 +350,7 @@ export function validateWorld(
             })
         }
       }
-      if (node.children !== undefined) {
-        if (!Array.isArray(node.children))
-          issues.push({
-            path: [...path, 'children'],
-            message: '"children" is an array of nodes.',
-            severity: 'error',
-          })
-        else walk(node.children, [...path, 'children'])
-      }
+      if (Array.isArray(node.children)) walk(node.children, [...path, 'children'])
     })
   }
   if (Array.isArray(data.nodes)) walk(data.nodes, ['nodes'])
