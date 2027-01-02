@@ -86,6 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `runek info` and the workshop no longer give `Sky`, `LightRig` and `GlowSky`
+  a `position` they don't take, so their examples are right and a new world
+  doesn't get a `Sky has no prop "position"` warning.
 - `Clouds`, `Flowers` and `Grass` round fractional counts to whole items and
   clamp negative counts to zero, so the generated items and mesh allocations agree.
 - Lamps stay lit in development when React StrictMode remounts the light pool after a world suspends.

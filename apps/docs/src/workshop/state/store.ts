@@ -2,7 +2,7 @@ import { assignNodeIds, type JsonValue, type WorldData, type WorldNode } from '@
 import { create } from 'zustand'
 import { PREVIEW } from '../../lib/preview'
 import { live } from '../scene/refs'
-import { hasSeed, schemaFor } from '../schema'
+import { hasSeed, schemaFor, takesPosition } from '../schema'
 import type { CameraState, Mode, Stage } from '../share/codec'
 import { diffPatch, type TabId } from '../studio/traits'
 import { emptyHistory, type History, record, redo, undo } from './history'
@@ -314,7 +314,7 @@ export function replaceNode(
 
 /** A fresh node of `type` for the catalog: placed, and seeded when the component takes one. */
 export function newNode(type: string, at: Vec3): WorldNode {
-  const props: Record<string, JsonValue> = { position: at }
+  const props: Record<string, JsonValue> = takesPosition(type) ? { position: at } : {}
   if (hasSeed(type)) props.seed = randomSeed()
   if (type === 'Sign') props.children = 'Hello'
   return { type, props }
@@ -494,7 +494,8 @@ export function applyLab(targetId: string | null) {
     return
   }
   set({ mode: 'build' })
-  addNodes([{ type: lab.type, props: { ...lab.props, position: [0, 0, 0] } }], {
+  const props = takesPosition(lab.type) ? { ...lab.props, position: [0, 0, 0] } : lab.props
+  addNodes([{ type: lab.type, props }], {
     at: get().focusPoint,
   })
   toast(`Added ${lab.type} to the scene`)

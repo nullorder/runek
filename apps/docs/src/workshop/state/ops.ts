@@ -6,6 +6,7 @@ import {
   type WorldData,
   type WorldNode,
 } from '@runek/core/data'
+import { takesPosition } from '../schema'
 
 export type Vec3 = [number, number, number]
 
@@ -219,6 +220,7 @@ export function groupNodes(world: WorldData, ids: string[]): { world: WorldData;
 /** Offset the top-level positions of a batch of nodes, e.g. to drop a snippet at a point. */
 export function offsetNodes(nodes: WorldNode[], [dx, dy, dz]: Vec3): WorldNode[] {
   return nodes.map((node) => {
+    if (!takesPosition(node.type)) return node
     const at = asVec3(node.props?.position) ?? [0, 0, 0]
     return {
       ...node,

@@ -109,12 +109,14 @@ export function componentInfo(
     types[ref.split('.').at(-1) ?? ref] = Object.entries(def.props).map(([n, p]) => propInfo(n, p))
   }
 
-  const exampleProps: Record<string, unknown> = { position: [0, 0, 0] }
+  const takesPosition = !schema || schema.kind === 'composite' || 'position' in schema.props
+  const exampleProps: Record<string, unknown> = takesPosition ? { position: [0, 0, 0] } : {}
   if (schema?.seeded) exampleProps.seed = 1
   const node = { type: title, props: exampleProps }
-  const jsx = `<${title} ${Object.entries(exampleProps)
-    .map(([k, v]) => `${k}=${jsxValue(v)}`)
-    .join(' ')} />`
+  const attrs = Object.entries(exampleProps)
+    .map(([k, v]) => ` ${k}=${jsxValue(v)}`)
+    .join('')
+  const jsx = `<${title}${attrs} />`
 
   return {
     name: item.name,
