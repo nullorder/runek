@@ -21,6 +21,7 @@ export interface GrassProps {
   rotation?: Vec3
   /** Patch extent `[width, depth]`, in units. */
   area?: [number, number]
+  /** Number of blades (rounded to the nearest whole number, at least zero). */
   count?: number
   /**
    * Blade height: a preset (`short` lawn, `medium`, `tall` meadow, `very-tall` reeds) or a
@@ -49,13 +50,14 @@ export function Grass({
   position = [0, 0, 0],
   rotation = [0, 0, 0],
   area = [10, 10],
-  count = 600,
+  count: requestedCount = 600,
   height = 'medium',
   color,
   sway = 1,
   seed = 1,
 }: GrassProps) {
   const { unit, palette } = useWorld()
+  const count = Math.max(0, Math.round(requestedCount))
   const bladeColor = color ?? palette.foliage
   const w = area[0] * unit
   const d = area[1] * unit

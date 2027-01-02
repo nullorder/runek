@@ -35,7 +35,7 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 | `position` | `[x, y, z]` | `[0, 0, 0]` | Position [x, y, z] in units (1 unit = 1 m, Y-up). |
 | `rotation` | `[x, y, z]` | `[0, 0, 0]` | Euler rotation [x, y, z] in radians. |
 | `area` | `[number, number]` | `[6, 6]` | Patch extent `[width, depth]`, in units. |
-| `count` | `number` | `60` |  |
+| `count` | `number` | `60` | Number of flowers (rounded to the nearest whole number, at least zero). |
 | `height` | `number` | `0.4` | Height, in units. |
 | `stemColor` | `color` | palette `foliage` | Stem color; defaults to the world palette's `foliage` slot. |
 | `seed` | `number` | `1` | Seed for the deterministic variation: same seed, same result. |

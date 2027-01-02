@@ -59,6 +59,27 @@ describe('controls', () => {
     })
   })
 
+  it('keeps the decorative count sliders as whole-number ranges', () => {
+    expect(numberRange('Clouds', 'count', SCHEMA.Clouds.props.count)).toEqual({
+      min: 1,
+      max: 30,
+      step: 1,
+      integer: true,
+    })
+    expect(numberRange('Flowers', 'count', SCHEMA.Flowers.props.count)).toEqual({
+      min: 1,
+      max: 500,
+      step: 1,
+      integer: true,
+    })
+    expect(numberRange('Grass', 'count', SCHEMA.Grass.props.count)).toEqual({
+      min: 0,
+      max: 6000,
+      step: 50,
+      integer: true,
+    })
+  })
+
   it('builds empty values and matches union variants', () => {
     const union: Extract<PropType, { type: 'union' }> = {
       type: 'union',

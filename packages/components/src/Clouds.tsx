@@ -6,7 +6,7 @@ import * as THREE from 'three'
 export interface CloudsProps {
   position?: Vec3
   rotation?: Vec3
-  /** Number of clouds. */
+  /** Number of clouds (rounded to the nearest whole number, at least zero). */
   count?: number
   /** Spread `[width, depth]`, in units. */
   area?: [number, number]
@@ -28,7 +28,7 @@ interface Puff {
 export function Clouds({
   position = [0, 0, 0],
   rotation = [0, 0, 0],
-  count = 8,
+  count: requestedCount = 8,
   area = [80, 80],
   height = 24,
   drift = 0.6,
@@ -36,6 +36,7 @@ export function Clouds({
   seed = 1,
 }: CloudsProps) {
   const { unit } = useWorld()
+  const count = Math.max(0, Math.round(requestedCount))
   const w = area[0] * unit
   const d = area[1] * unit
   const hy = height * unit

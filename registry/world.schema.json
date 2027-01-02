@@ -2893,7 +2893,7 @@
         },
         "count": {
           "type": "number",
-          "description": "Number of clouds.",
+          "description": "Number of clouds (rounded to the nearest whole number, at least zero).",
           "default": 8
         },
         "area": {
@@ -4475,6 +4475,7 @@
         },
         "count": {
           "type": "number",
+          "description": "Number of flowers (rounded to the nearest whole number, at least zero).",
           "default": 60
         },
         "height": {
@@ -5202,6 +5203,7 @@
         },
         "count": {
           "type": "number",
+          "description": "Number of blades (rounded to the nearest whole number, at least zero).",
           "default": 600
         },
         "height": {

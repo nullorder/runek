@@ -35,7 +35,7 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 | `position` | `[x, y, z]` | `[0, 0, 0]` | Position [x, y, z] in units (1 unit = 1 m, Y-up). |
 | `rotation` | `[x, y, z]` | `[0, 0, 0]` | Euler rotation [x, y, z] in radians. |
 | `area` | `[number, number]` | `[10, 10]` | Patch extent `[width, depth]`, in units. |
-| `count` | `number` | `600` |  |
+| `count` | `number` | `600` | Number of blades (rounded to the nearest whole number, at least zero). |
 | `height` | `"short" \| "medium" \| "tall" \| "very-tall" \| number` | `"medium"` | Blade height: a preset (`short` lawn, `medium`, `tall` meadow, `very-tall` reeds) or a number in units. Taller grass grows thicker blades that lean a little. Default `medium` (0.35). |
 | `color` | `color` | palette `foliage` | Defaults to the world palette's `foliage` slot. |
 | `sway` | `number` | `1` | Wind sway strength; 0 disables the animation. |
