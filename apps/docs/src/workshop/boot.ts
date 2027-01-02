@@ -56,7 +56,7 @@ export async function boot() {
     try {
       const response = await fetch(src)
       if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
-      importWorldText(await response.text(), new URL(src).hostname)
+      importWorldText(await response.text(), new URL(src, location.href).hostname)
     } catch (error) {
       toast(`Couldn't load ${src}: ${(error as Error).message}`)
     }

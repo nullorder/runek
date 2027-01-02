@@ -29,6 +29,22 @@ describe('validateWorld', () => {
       'expects number',
     )
   })
+  it('maps malformed dialogue and nested prop diagnostics to the offending JSON value', () => {
+    const text =
+      '{"version":1,"nodes":[{"type":"Person","props":{"dialogue":[null],"patrol":[[0,"bad",0]]}}]}'
+    const issues = validateWorld(JSON.parse(text), SCHEMA)
+    const tree = parser.parse(text)
+    const doc = { sliceString: (from: number, to: number) => text.slice(from, to) }
+    expect(
+      issues.map((issue) => {
+        const range = rangeOf(tree, doc, issue.path, issue.key)
+        return [issue.path, issue.severity, range && text.slice(range.from, range.to)]
+      }),
+    ).toEqual([
+      [['nodes', 0, 'props', 'dialogue', 0], 'error', 'null'],
+      [['nodes', 0, 'props', 'patrol', 0, 1], 'warning', '"bad"'],
+    ])
+  })
   it('accepts a valid world', () => {
     expect(
       validateWorld(
