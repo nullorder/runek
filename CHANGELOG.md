@@ -86,6 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A fractional world `lod.budget` no longer crashes the frame loop: budgets are rounded down where they are used, and validation asks for a whole number over zero.
 - `runek init`, `runek add`, and `runek diff` now resolve an absolute `--dir`
   directly instead of joining it under the current working directory.
 - A `Person`'s skin keeps its warm, wrapped light on three.js r186 and later,

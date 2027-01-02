@@ -147,6 +147,17 @@ describe('footprints, tiers and budget (#64)', () => {
     ])
     const off = createStreamIndex(nodes, reg, { ...DEFAULT_STREAM, radius: 100, lod: 0 })
     expect(new Set(streamTiers(off, all, types, reg, 0, 0).values())).toEqual(new Set(['full']))
+    const fractional = createStreamIndex(nodes, reg, {
+      ...DEFAULT_STREAM,
+      radius: 100,
+      budget: 1.5,
+    })
+    expect([...streamTiers(fractional, all, types, reg, 0, 0).values()]).toEqual([
+      'full',
+      'simple',
+      'simple',
+      'none',
+    ])
     // Nodes without declared tiers are always full and don't count against the budget.
     const lamps = createStreamIndex([at(90, 0)], reg, { ...DEFAULT_STREAM, budget: 1 })
     expect(streamTiers(lamps, [0], ['Lamp'], reg, 0, 0).get(0)).toBe('full')
