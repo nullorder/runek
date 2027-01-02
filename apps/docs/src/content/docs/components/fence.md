@@ -36,7 +36,7 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 | `rotation` | `[x, y, z]` | `[0, 0, 0]` | Euler rotation [x, y, z] in radians. |
 | `length` | `number` | `6` | Total length along local X, in units. |
 | `height` | `number` | `1.1` | Height, in units. |
-| `postSpacing` | `number` | `1.5` | Spacing between posts, in units. |
+| `postSpacing` | `number` | `1.5` | Spacing between posts, in units. At least 0.1, a post's own width. |
 | `rails` | `number` | `2` | Number of horizontal rails. |
 | `color` | `color` | palette `wood` | Defaults to the world palette's `wood` slot. |
 | `seed` | `number` | `1` | Seed for the deterministic variation: same seed, same result. |

@@ -2782,7 +2782,7 @@
     "props": {
       "width": {
         "type": "number",
-        "doc": "Width, in units.",
+        "doc": "At least 0.1.",
         "optional": true,
         "default": 1.2
       },
@@ -2794,7 +2794,7 @@
       },
       "cells": {
         "type": "number",
-        "doc": "Blocks across; the rows follow from the height.",
+        "doc": "Blocks across, a whole number from 1; the rows follow from the height.",
         "optional": true,
         "default": 11
       },
@@ -3050,7 +3050,7 @@
       },
       "postSpacing": {
         "type": "number",
-        "doc": "Spacing between posts, in units.",
+        "doc": "Spacing between posts, in units. At least 0.1, a post's own width.",
         "optional": true,
         "default": 1.5
       },
@@ -3683,7 +3683,7 @@
       },
       "pane": {
         "type": "number",
-        "doc": "Widest a pane runs before a mullion, in units.",
+        "doc": "Widest a pane runs before a mullion, in units. At least 0.1.",
         "optional": true,
         "default": 1.2
       },
@@ -4377,7 +4377,7 @@
       },
       "unitWidth": {
         "type": "number",
-        "doc": "One unit's width, in units.",
+        "doc": "One unit's width, in units. At least 0.1.",
         "optional": true,
         "default": 0.6
       },

@@ -16,7 +16,7 @@ export interface GlassWallProps extends WorldComponentProps {
   height?: number
   /** A doorway left open in it, with a pane over it to the top. */
   door?: GlassWallDoor
-  /** Widest a pane runs before a mullion, in units. */
+  /** Widest a pane runs before a mullion, in units. At least 0.1. */
   pane?: number
   /** Glass tint. */
   glassColor?: string
@@ -27,6 +27,11 @@ export interface GlassWallProps extends WorldComponentProps {
 }
 
 const FRAME = 0.05
+
+/** How many panes fill a stretch of wall, both in units. */
+export function paneCount(length: number, pane: number): number {
+  return Math.max(1, Math.ceil(length / Math.max(0.1, pane)))
+}
 
 /**
  * A floor-to-ceiling glass wall for an office or a meeting room: panes between slim mullions in
@@ -67,7 +72,7 @@ export function GlassWall({
     const solid = spans.filter(([a, b]) => b - a > 1e-3)
     const xs: number[] = []
     for (const [a, b] of solid) {
-      const n = Math.max(1, Math.ceil((b - a) / (pane * unit)))
+      const n = paneCount((b - a) / unit, pane)
       for (let i = 0; i <= n; i++) xs.push(a + ((b - a) * i) / n)
     }
     return { runs: solid, mullions: xs }

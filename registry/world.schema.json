@@ -3812,7 +3812,7 @@
       "properties": {
         "width": {
           "type": "number",
-          "description": "Width, in units.",
+          "description": "At least 0.1.",
           "default": 1.2
         },
         "height": {
@@ -3822,7 +3822,7 @@
         },
         "cells": {
           "type": "number",
-          "description": "Blocks across; the rows follow from the height.",
+          "description": "Blocks across, a whole number from 1; the rows follow from the height.",
           "default": 11
         },
         "depth": {
@@ -4177,7 +4177,7 @@
         },
         "postSpacing": {
           "type": "number",
-          "description": "Spacing between posts, in units.",
+          "description": "Spacing between posts, in units. At least 0.1, a post's own width.",
           "default": 1.5
         },
         "rails": {
@@ -4958,7 +4958,7 @@
         },
         "pane": {
           "type": "number",
-          "description": "Widest a pane runs before a mullion, in units.",
+          "description": "Widest a pane runs before a mullion, in units. At least 0.1.",
           "default": 1.2
         },
         "glassColor": {
@@ -5795,7 +5795,7 @@
         },
         "unitWidth": {
           "type": "number",
-          "description": "One unit's width, in units.",
+          "description": "One unit's width, in units. At least 0.1.",
           "default": 0.6
         },
         "height": {

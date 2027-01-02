@@ -8,7 +8,7 @@ export interface FenceProps {
   /** Total length along local X, in units. */
   length?: number
   height?: number
-  /** Spacing between posts, in units. */
+  /** Spacing between posts, in units. At least 0.1, a post's own width. */
   postSpacing?: number
   /** Number of horizontal rails. */
   rails?: number
@@ -21,6 +21,11 @@ interface Post {
   x: number
   /** Small seeded lean, for a weathered look. */
   lean: number
+}
+
+/** How many posts a run of `length` needs at this spacing, both in units. */
+export function fencePostCount(length: number, postSpacing: number): number {
+  return Math.max(2, Math.round(length / Math.max(0.1, postSpacing)) + 1)
 }
 
 /** A run of posts and rails. One footprint collider, not one body per post. */
@@ -45,14 +50,13 @@ export function Fence({
 
   const posts = useMemo<Post[]>(() => {
     const next = rng(seed)
-    const span = postSpacing * unit
-    const n = Math.max(2, Math.round(L / span) + 1)
+    const n = fencePostCount(length, postSpacing)
     const step = L / (n - 1)
     return Array.from({ length: n }, (_, i) => ({
       x: -L / 2 + i * step,
       lean: (next() - 0.5) * 0.05,
     }))
-  }, [L, postSpacing, seed, unit])
+  }, [L, length, postSpacing, seed])
 
   const railYs = useMemo(
     () => Array.from({ length: rails }, (_, i) => h * (0.85 - i * 0.42)),

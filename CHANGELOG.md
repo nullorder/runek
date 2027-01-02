@@ -111,6 +111,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was cut off flat, showing the legs, as were long ponytails, some shirt
   cuffs and the crown of a bald head. Vests and tank tops had no cloth at the
   sides, and skin showed at the hips and waist of wider builds.
+- `GlassWall`, `Diffuser`, `Fence` and `KitchenUnits` no longer run out of
+  memory or throw when `pane`, `width`, `postSpacing` or `unitWidth` is 0 or
+  negative: each has a minimum of 0.1. `Diffuser` rounds `cells` to a whole
+  number, and uses at least one.
 
 ## [0.20.0](https://github.com/nullorder/runek/compare/v0.19.1...v0.20.0) - 2026-12-18
 

@@ -35,7 +35,7 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 | `width` | `number` | `4` | Length along local X, in units, centred on the origin. |
 | `height` | `number` | `3` | Height, in units. |
 | `door` | `GlassWallDoor` |  | A doorway left open in it, with a pane over it to the top. |
-| `pane` | `number` | `1.2` | Widest a pane runs before a mullion, in units. |
+| `pane` | `number` | `1.2` | Widest a pane runs before a mullion, in units. At least 0.1. |
 | `glassColor` | `color` | `"#b7d8e8"` | Glass tint. |
 | `opacity` | `number` | `0.22` | How much the glass hides, 0 clear to 1 opaque. Dark and high makes a smoked partition. |
 | `color` | `color` | palette `metal` | Frame and mullions. Defaults to the world palette's `metal` slot. |

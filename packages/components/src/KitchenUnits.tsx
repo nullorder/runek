@@ -6,7 +6,7 @@ import type { Material } from 'three'
 export interface KitchenUnitsProps extends WorldComponentProps {
   /** Length along local X, in units, rounded to whole units. */
   length?: number
-  /** One unit's width, in units. */
+  /** One unit's width, in units. At least 0.1. */
   unitWidth?: number
   /** Worktop height, in units. */
   height?: number
@@ -45,6 +45,12 @@ const BURNERS: [number, number, number][] = [
 
 type Front = 'door' | 'doors' | 'drawers'
 
+/** How many units fill the run, and how wide each one is, in units. */
+export function kitchenRun(length: number, unitWidth: number) {
+  const width = Math.max(0.1, unitWidth)
+  return { count: Math.max(1, Math.round(length / width)), width }
+}
+
 /**
  * A fitted kitchen run: base units on a kickboard under one worktop, lying along local X on
  * their origin and fronted toward +Z, each a door, a pair of doors or a stack of drawers with
@@ -79,8 +85,8 @@ export function KitchenUnits({
     glass: { slot: 'glass', color: '#141416', roughness: 0.12, metalness: 0.3 },
     iron: { color: '#3a3a3e', roughness: 0.4, metalness: 0.4 },
   })
-  const count = Math.max(1, Math.round(length / unitWidth))
-  const U = unitWidth * unit
+  const { count, width } = kitchenRun(length, unitWidth)
+  const U = width * unit
   const L = count * U
   const H = height * unit
   const D = depth * unit
