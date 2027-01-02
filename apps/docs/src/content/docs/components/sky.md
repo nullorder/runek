@@ -19,13 +19,13 @@ Pulls `@react-three/drei@^10.7.7`, `@react-three/fiber@^9.6.1`, `@runek/core@^0.
 ```tsx
 import { Sky } from './runek/Sky'
 
-<Sky position={[0, 0, 0]} />
+<Sky />
 ```
 
 Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 
 ```json
-{ "type": "Sky", "props": { "position": [0, 0, 0] } }
+{ "type": "Sky", "props": {} }
 ```
 
 ## Props
