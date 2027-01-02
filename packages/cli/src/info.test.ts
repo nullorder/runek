@@ -56,4 +56,15 @@ describe('componentInfo', () => {
     const info = componentInfo(item, await fetchManifest(localRegistry, item.name), schema.Bench)
     expect(info.example.jsx).toBe('<Bench position={[0, 0, 0]} />')
   })
+
+  it('leaves position out of the example when the component has no such prop', async () => {
+    const [index, schema] = await Promise.all([
+      fetchIndex(localRegistry),
+      fetchPropSchema(localRegistry),
+    ])
+    const item = resolveItem(index.items, 'sky')
+    const info = componentInfo(item, await fetchManifest(localRegistry, item.name), schema.Sky)
+    expect(info.example.node.props).not.toHaveProperty('position')
+    expect(info.example.jsx).not.toContain('position')
+  })
 })

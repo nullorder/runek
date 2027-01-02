@@ -50,6 +50,12 @@ export function codeOnlyProps(type: string): string[] {
 
 export const hasSeed = (type: string) => !!SCHEMA[type]?.seeded
 
+/** Whether a node of `type` gets a `position`: a component only when its schema has one (Sky and LightRig don't). */
+export function takesPosition(type: string): boolean {
+  const schema = SCHEMA[type]
+  return !schema || schema.kind === 'composite' || 'position' in schema.props
+}
+
 /** Catalog grouping by registry category, in display order. */
 export function catalogGroups(names = PLACEABLE) {
   const groups = new Map<string, string[]>()
