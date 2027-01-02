@@ -210,9 +210,28 @@ export function collectDependencies(manifests: Manifest[]): string[] {
 export type PackageManager = 'pnpm' | 'yarn' | 'bun' | 'npm'
 
 export function detectPackageManager(cwd: string): PackageManager {
-  if (existsSync(join(cwd, 'pnpm-lock.yaml'))) return 'pnpm'
-  if (existsSync(join(cwd, 'yarn.lock'))) return 'yarn'
-  if (existsSync(join(cwd, 'bun.lockb')) || existsSync(join(cwd, 'bun.lock'))) return 'bun'
+  let dir = resolve(cwd)
+  while (true) {
+    if (existsSync(join(dir, 'pnpm-lock.yaml'))) return 'pnpm'
+    if (existsSync(join(dir, 'yarn.lock'))) return 'yarn'
+    if (existsSync(join(dir, 'bun.lockb')) || existsSync(join(dir, 'bun.lock'))) return 'bun'
+    const pkgPath = join(dir, 'package.json')
+    if (existsSync(pkgPath)) {
+      try {
+        const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { packageManager?: unknown }
+        if (typeof pkg.packageManager === 'string') {
+          const name = pkg.packageManager.split('@')[0]
+          if (name === 'pnpm' || name === 'yarn' || name === 'bun' || name === 'npm') return name
+        }
+      } catch {
+        // Ignore an unreadable package.json and keep looking for a lockfile.
+      }
+    }
+    if (existsSync(join(dir, '.git'))) break
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
   return 'npm'
 }
 
