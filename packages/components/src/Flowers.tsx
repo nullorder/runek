@@ -7,6 +7,7 @@ export interface FlowersProps {
   rotation?: Vec3
   /** Patch extent `[width, depth]`, in units. */
   area?: [number, number]
+  /** Number of flowers (rounded to the nearest whole number, at least zero). */
   count?: number
   height?: number
   /** Stem color; defaults to the world palette's `foliage` slot. */
@@ -29,12 +30,13 @@ export function Flowers({
   position = [0, 0, 0],
   rotation = [0, 0, 0],
   area = [6, 6],
-  count = 60,
+  count: requestedCount = 60,
   height = 0.4,
   stemColor,
   seed = 1,
 }: FlowersProps) {
   const { unit, palette } = useWorld()
+  const count = Math.max(0, Math.round(requestedCount))
   const m = useMaterials({
     stem: { slot: 'foliage', color: stemColor ?? palette.foliage },
     head: { flatShading: true, roughness: 0.8 },

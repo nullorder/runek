@@ -231,7 +231,7 @@ That's how `diff` and `update` know what you started from, so your edits survive
 
 ## Registry index
 
-The default registry is served at [`https://runek.nullorder.org/r`](https://runek.nullorder.org/r). Its index lists every component (name, type, description); each entry resolves to a self-contained manifest under `components/<name>.json`. Point `--registry` at it (the default) or at a local copy for development.
+The default registry is served at `https://runek.nullorder.org/r`. Its index, [`/r/registry.json`](https://runek.nullorder.org/r/registry.json), lists every component (name, type, description); each entry resolves to a self-contained manifest under `components/<name>.json`. Point `--registry` at it (the default) or at a local copy for development.
 
 <a class="manifest-card" href="https://runek.nullorder.org/r/registry.json">
 <span class="manifest-card__label">registry index</span>

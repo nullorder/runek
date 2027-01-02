@@ -13,8 +13,9 @@ const categories = [...new Set(components.map((c) => c.category))]
 const tickerNames = components.map((c) => c.name)
 const bootText = `runek registry :: ${components.length} artifacts :: 0 assets`
 
-// The hero artifact is generated, not drawn — same seeded RNG as @runek/core,
-// run at build time for the no-JS initial state. The client script re-rolls it.
+// The hero artifact is generated, not drawn — a copy of @runek/core's seeded RNG
+// (without its seed scrambling), run at build time for the no-JS initial state.
+// The client script re-rolls it.
 const INITIAL_SEED = 42
 function rng(seed: number) {
   let s = seed >>> 0
@@ -249,7 +250,8 @@ const manifest = `{
 </BaseLayout>
 
 <script>
-  // Re-roll the hero artifact. Identical RNG to @runek/core — the point being made
+  // Re-roll the hero artifact. Same idea as @runek/core's rng, but not identical: core
+  // scrambles the seed first, so the two give different sequences. The point being made
   // is the product: same seed, same shelf.
   function rng(seed: number) {
     let s = seed >>> 0

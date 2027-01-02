@@ -19,13 +19,13 @@ Pulls `@react-three/fiber@^9.6.1`, `@runek/core@^0.20.0`, `three@^0.184.0`.
 ```tsx
 import { GlowSky } from './runek/GlowSky'
 
-<GlowSky position={[0, 0, 0]} clouds={true} seed={1} />
+<GlowSky clouds={true} seed={1} />
 ```
 
 Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 
 ```json
-{ "type": "GlowSky", "props": { "position": [0, 0, 0], "clouds": true, "seed": 1 } }
+{ "type": "GlowSky", "props": { "clouds": true, "seed": 1 } }
 ```
 
 ## Props
