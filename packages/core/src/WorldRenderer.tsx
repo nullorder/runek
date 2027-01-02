@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { BuildWorkerFactory } from './build-worker'
 import { GroundContext } from './context'
 import { createGroundIndex, type GroundIndex } from './ground'
@@ -45,8 +45,10 @@ export function WorldRenderer({
   registry,
   stream,
   buildWorker,
+  input = true,
   ...worldProps
 }: WorldRendererProps) {
+  const [aboutOpen, setAboutOpen] = useState(false)
   const ground = useGroundIndex(data, registry)
   return (
     <>
@@ -65,6 +67,7 @@ export function WorldRenderer({
         touch={data.touch}
         lod={data.lod}
         {...worldProps}
+        input={input && !aboutOpen}
       >
         <GroundContext.Provider value={ground}>
           <WorldNodes
@@ -76,7 +79,7 @@ export function WorldRenderer({
           />
         </GroundContext.Provider>
       </World>
-      <WorldAbout meta={data.meta} />
+      <WorldAbout meta={data.meta} onOpenChange={setAboutOpen} />
     </>
   )
 }
