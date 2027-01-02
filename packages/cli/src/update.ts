@@ -17,7 +17,7 @@ export type FileStatus =
   | 'edited'
   /** Both changed it and the changes combine. */
   | 'merge'
-  /** Both changed the same lines. */
+  /** Both changed the same lines, or there are unresolved markers from a previous update. */
   | 'conflict'
   /** In the target, not on disk (new in the target, or deleted here): write it. */
   | 'add'
@@ -30,7 +30,7 @@ export type FilePlan = {
   base?: string
   yours?: string
   target?: string
-  /** What `update` writes, for update / merge / conflict / add. */
+  /** What `update` writes; absent for an already unresolved conflict. */
   result?: string
   conflicts: number
 }
@@ -197,6 +197,17 @@ function matchesEntry(manifest: Manifest, entry: LockEntry): boolean {
   return manifest.files.every((f) => entry.files[f.path] === hashContent(f.content))
 }
 
+/** Existing whole marker lines; a separator alone may be ordinary text. */
+function existingConflicts(text: string): number {
+  let starts = 0
+  let ends = 0
+  for (const line of splitLines(text)) {
+    if (/^<<<<<<<(?:[ \t].*)?$/.test(line)) starts++
+    if (/^>>>>>>>(?:[ \t].*)?$/.test(line)) ends++
+  }
+  return Math.max(starts, ends)
+}
+
 /** One file's three versions → what to do with it. `overwrite` takes the target whatever you changed. */
 export function planFile(
   path: string,
@@ -207,7 +218,14 @@ export function planFile(
   overwrite = false,
 ): FilePlan {
   const plan = { path, base, yours, target, conflicts: 0 }
-  if (target === undefined) return { ...plan, status: 'drop' }
+  if (target === undefined) {
+    // A tracked file can disappear from a later snapshot before its old conflict is resolved.
+    if (!overwrite && base !== undefined && yours !== undefined && !same(yours, base)) {
+      const conflicts = existingConflicts(yours)
+      if (conflicts) return { ...plan, status: 'conflict', conflicts }
+    }
+    return { ...plan, status: 'drop' }
+  }
   if (yours === undefined) return { ...plan, status: 'add', result: target }
   if (same(yours, target)) return { ...plan, status: 'same' }
   const crlf = usesCrlf(yours)
@@ -216,6 +234,10 @@ export function planFile(
   if (base !== undefined && same(yours, base)) {
     return { ...plan, status: 'update', result: written(target) }
   }
+  // The lock already moved when the markers were written. Do not merge or advance it again
+  // until the user resolves them (or explicitly chooses to overwrite the file).
+  const conflicts = existingConflicts(yours)
+  if (conflicts) return { ...plan, status: 'conflict', conflicts }
   if (base !== undefined && same(target, base)) return { ...plan, status: 'edited' }
   const merged = merge3(splitLines(base ?? ''), splitLines(yours), splitLines(target), labels)
   return {
@@ -311,11 +333,26 @@ export function fileCounts(file: FilePlan) {
   }
 }
 
+/** Paths with existing conflicts, as distinct from new conflicts a plan would write. */
+export function unresolvedConflicts(plans: ComponentPlan[]): string[] {
+  return [
+    ...new Set(
+      plans.flatMap((plan) =>
+        plan.files
+          .filter((file) => file.status === 'conflict' && file.result === undefined)
+          .map((file) => file.path),
+      ),
+    ),
+  ]
+}
+
 /**
  * Write a plan's files and point the lock at the target. Returns the paths written. A helper
  * file several components ship (`nodes/uniforms.ts`) is written once, from the first plan.
  */
 export function applyPlan(componentDir: string, plans: ComponentPlan[], lock: Lock): string[] {
+  const unresolved = unresolvedConflicts(plans)
+  if (unresolved.length) throw new Error(`unresolved conflicts: ${unresolved.join(', ')}`)
   const written: string[] = []
   for (const plan of plans) {
     if (!plan.target) continue
