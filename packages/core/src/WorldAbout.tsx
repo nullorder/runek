@@ -1,9 +1,12 @@
-import { type CSSProperties, useEffect, useState } from 'react'
+import { type CSSProperties, useRef } from 'react'
 import type { WorldMeta } from './world-data'
 
 export interface WorldAboutProps {
   /** The world's identity. When absent, the panel shows a minimal "untitled world". */
   meta?: WorldMeta
+  /** Called when the panel opens and closes: for an app that draws it beside its own `<World>`,
+   *  to turn the world's `input` off while it is open. */
+  onOpenChange?: (open: boolean) => void
 }
 
 /**
@@ -13,17 +16,14 @@ export interface WorldAboutProps {
  * (`WorldEditor`) modes — a visitor wants to know whose world it is and how it is
  * licensed, not just an editor.
  */
-export function WorldAbout({ meta }: WorldAboutProps) {
-  const [open, setOpen] = useState(false)
+export function WorldAbout({ meta, onOpenChange }: WorldAboutProps) {
+  const dialog = useRef<HTMLDialogElement>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
+  const open = () => {
+    dialog.current?.showModal()
+    onOpenChange?.(true)
+  }
+  const close = () => dialog.current?.close()
 
   const title = meta?.title?.trim() || 'Untitled world'
   const authors = meta?.authors ?? []
@@ -34,18 +34,22 @@ export function WorldAbout({ meta }: WorldAboutProps) {
       <button
         type="button"
         style={INFO_BTN}
-        onClick={() => setOpen(true)}
+        onClick={open}
         title="About this world"
         aria-label="About this world"
       >
         ⓘ
       </button>
 
-      {open && (
-        <div style={OVERLAY} role="dialog" aria-modal="true" aria-label="About this world">
-          <button type="button" style={SCRIM} aria-label="Close" onClick={() => setOpen(false)} />
+      <dialog
+        ref={dialog}
+        style={DIALOG}
+        aria-label="About this world"
+        onClose={() => onOpenChange?.(false)}
+      >
+        <div style={OVERLAY}>
           <div style={CARD}>
-            <button type="button" style={CLOSE} onClick={() => setOpen(false)} aria-label="Close">
+            <button type="button" style={CLOSE} onClick={close} aria-label="Close">
               ×
             </button>
 
@@ -96,8 +100,10 @@ export function WorldAbout({ meta }: WorldAboutProps) {
               </a>
             </p>
           </div>
+          {/* After the card, so the keyboard lands on the card's own close button. */}
+          <button type="button" style={SCRIM} tabIndex={-1} aria-label="Close" onClick={close} />
         </div>
-      )}
+      </dialog>
     </>
   )
 }
@@ -124,10 +130,24 @@ const INFO_BTN: CSSProperties = {
   fontFamily: MONO,
 }
 
-const OVERLAY: CSSProperties = {
+// No `display` here: it would show the dialog while it is closed.
+const DIALOG: CSSProperties = {
   position: 'fixed',
   inset: 0,
-  zIndex: 20,
+  width: '100%',
+  height: '100%',
+  maxWidth: 'none',
+  maxHeight: 'none',
+  margin: 0,
+  padding: 0,
+  border: 'none',
+  background: 'transparent',
+}
+
+const OVERLAY: CSSProperties = {
+  position: 'relative',
+  boxSizing: 'border-box',
+  minHeight: '100%',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',

@@ -80,10 +80,17 @@ const stripIds = (node: WorldNode): WorldNode => ({
  * Edit a world data-first: orbit camera, click-select, gizmo move/rotate, leva props,
  * add/duplicate/delete nodes, undo — all writing back to `WorldData`.
  */
-export function WorldEditor({ data, registry, onChange, ...worldProps }: WorldEditorProps) {
+export function WorldEditor({
+  data,
+  registry,
+  onChange,
+  input = true,
+  ...worldProps
+}: WorldEditorProps) {
   const [selected, setSelected] = useState<Selection>(null)
   const [mode, setMode] = useState<TransformMode>('translate')
   const [contributeOpen, setContributeOpen] = useState(false)
+  const [aboutOpen, setAboutOpen] = useState(false)
   const history = useRef<WorldData[]>([])
   const ground = useGroundIndex(data, registry)
   const gizmo = useRef<ComponentRef<typeof TransformControls>>(null)
@@ -245,6 +252,7 @@ export function WorldEditor({ data, registry, onChange, ...worldProps }: WorldEd
   }, [data, onChange])
 
   useEffect(() => {
+    if (aboutOpen) return
     const onKey = (event: KeyboardEvent) => {
       if (isEditableTarget(event.target)) return
       const mod = event.metaKey || event.ctrlKey
@@ -266,7 +274,7 @@ export function WorldEditor({ data, registry, onChange, ...worldProps }: WorldEd
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [data, selected, onChange])
+  }, [data, selected, onChange, aboutOpen])
 
   return (
     <>
@@ -283,11 +291,12 @@ export function WorldEditor({ data, registry, onChange, ...worldProps }: WorldEd
         timezone={data.timezone}
         avatar={data.avatar}
         controls={data.controls}
+        input={input && !aboutOpen}
         preserveDrawingBuffer={canContribute}
         onPointerMissed={() => setSelected(null)}
       >
         <OrbitControls makeDefault />
-        <EditorKeys selected={selected !== null} onNudge={nudgeSelected} />
+        {!aboutOpen && <EditorKeys selected={selected !== null} onNudge={nudgeSelected} />}
         <GroundContext.Provider value={ground}>
           <EditableNodes
             nodes={data.nodes}
@@ -308,7 +317,7 @@ export function WorldEditor({ data, registry, onChange, ...worldProps }: WorldEd
       </World>
 
       <Leva hidden={selected === null} />
-      <WorldAbout meta={data.meta} />
+      <WorldAbout meta={data.meta} onOpenChange={setAboutOpen} />
       {contributeOpen && <WorldContribute data={data} onClose={() => setContributeOpen(false)} />}
       <EditorToolbar
         mode={mode}

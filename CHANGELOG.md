@@ -86,6 +86,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The "About this world" panel in `WorldRenderer` and `WorldEditor` is now the
+  browser's own modal dialog: focus moves into it, Tab can't reach the page
+  behind, and closing it puts focus back on the button. The world takes no
+  input while it is open, so W, A, S and D no longer walk the avatar and the
+  editor's shortcuts don't change the world behind it. An app that draws
+  `WorldAbout` beside its own `<World>` can do the same with `onOpenChange`.
 - The workshop's `?src=` accepts a relative address such as `/my.world.json`,
   resolved against the page, as well as a full URL.
 - `runek init`, `runek add`, and `runek diff` now resolve an absolute `--dir`
