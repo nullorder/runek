@@ -86,6 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `Clouds`, `Flowers` and `Grass` round fractional counts to whole items and
+  clamp negative counts to zero, so the generated items and mesh allocations agree.
 - The workshop's `?src=` accepts a relative address such as `/my.world.json`,
   resolved against the page, as well as a full URL.
 - `runek init`, `runek add`, and `runek diff` now resolve an absolute `--dir`

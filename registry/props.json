@@ -2033,7 +2033,7 @@
       },
       "count": {
         "type": "number",
-        "doc": "Number of clouds.",
+        "doc": "Number of clouds (rounded to the nearest whole number, at least zero).",
         "optional": true,
         "default": 8
       },
@@ -3288,6 +3288,7 @@
       },
       "count": {
         "type": "number",
+        "doc": "Number of flowers (rounded to the nearest whole number, at least zero).",
         "optional": true,
         "default": 60
       },
@@ -3870,6 +3871,7 @@
       },
       "count": {
         "type": "number",
+        "doc": "Number of blades (rounded to the nearest whole number, at least zero).",
         "optional": true,
         "default": 600
       },
