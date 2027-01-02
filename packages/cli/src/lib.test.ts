@@ -1,9 +1,16 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { cliVersion, collectDependencies, installCommand, resolveItems, writeFiles } from './lib.ts'
+import {
+  cliVersion,
+  collectDependencies,
+  detectPackageManager,
+  installCommand,
+  resolveItems,
+  writeFiles,
+} from './lib.ts'
 
 const localRegistry = fileURLToPath(new URL('../../../registry', import.meta.url))
 
@@ -33,6 +40,70 @@ describe('installCommand', () => {
   it('uses "install" for npm and "add" elsewhere', () => {
     expect(installCommand('npm', ['three'])).toBe('npm install three')
     expect(installCommand('pnpm', ['three'])).toBe('pnpm add three')
+  })
+})
+
+describe('detectPackageManager', () => {
+  it.each([
+    ['pnpm-lock.yaml', 'pnpm'],
+    ['yarn.lock', 'yarn'],
+    ['bun.lockb', 'bun'],
+    ['bun.lock', 'bun'],
+  ] as const)('detects %s', (lockfile, pm) => {
+    const root = mkdtempSync(join(tmpdir(), 'runek-pm-'))
+    try {
+      writeFileSync(join(root, lockfile), '')
+      expect(detectPackageManager(root)).toBe(pm)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('detects each packageManager field in package.json', () => {
+    for (const pm of ['pnpm', 'yarn', 'bun', 'npm'] as const) {
+      const root = mkdtempSync(join(tmpdir(), 'runek-pm-'))
+      try {
+        writeFileSync(join(root, 'package.json'), JSON.stringify({ packageManager: `${pm}@1.0.0` }))
+        expect(detectPackageManager(root)).toBe(pm)
+      } finally {
+        rmSync(root, { recursive: true, force: true })
+      }
+    }
+  })
+
+  it('walks up from a nested workspace folder to the root lockfile', () => {
+    const root = mkdtempSync(join(tmpdir(), 'runek-pm-'))
+    try {
+      writeFileSync(join(root, 'pnpm-lock.yaml'), '')
+      const nested = join(root, 'apps', 'web')
+      mkdirSync(nested, { recursive: true })
+      expect(detectPackageManager(nested)).toBe('pnpm')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('stops at the repository root', () => {
+    const outer = mkdtempSync(join(tmpdir(), 'runek-pm-'))
+    try {
+      writeFileSync(join(outer, 'yarn.lock'), '')
+      const repo = join(outer, 'repo')
+      mkdirSync(join(repo, '.git'), { recursive: true })
+      const nested = join(repo, 'apps', 'web')
+      mkdirSync(nested, { recursive: true })
+      expect(detectPackageManager(nested)).toBe('npm')
+    } finally {
+      rmSync(outer, { recursive: true, force: true })
+    }
+  })
+
+  it('falls back to npm when nothing is found', () => {
+    const root = mkdtempSync(join(tmpdir(), 'runek-pm-'))
+    try {
+      expect(detectPackageManager(root)).toBe('npm')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })
 
