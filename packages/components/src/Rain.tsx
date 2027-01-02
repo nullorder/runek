@@ -63,11 +63,11 @@ export interface RainProps {
   rotation?: Vec3
   /** Seeds where each streak, splash and flake starts. */
   seed?: number
-  /** Streaks in the air around the camera when it rains its hardest. Lighter rain draws fewer. */
+  /** Number of streaks in the air around the camera when it rains its hardest. Rounded to a whole number, minimum 0. Lighter rain draws fewer. */
   streaks?: number
-  /** Splashes on the ground around the camera in the heaviest rain, 0 for none. */
+  /** Number of splashes on the ground around the camera in the heaviest rain. Rounded to a whole number, minimum 0. */
   splashes?: number
-  /** Snowflakes in the air around the camera when it snows its hardest, 0 for none. */
+  /** Number of snowflakes in the air around the camera when it snows its hardest. Rounded to a whole number, minimum 0. */
   flakes?: number
   /** Ring the puddles of every `WetStreet`. */
   ripples?: boolean
@@ -506,15 +506,18 @@ const between = (range: readonly [number, number], k: number) =>
 
 function buildRain({
   seed,
-  streaks,
-  splashes,
-  flakes,
+  streaks: requestedStreaks,
+  splashes: requestedSplashes,
+  flakes: requestedFlakes,
   unit,
   streak,
   splash,
   flake,
   map,
 }: RainParts) {
+  const streaks = Math.max(0, Math.round(requestedStreaks))
+  const splashes = Math.max(0, Math.round(requestedSplashes))
+  const flakes = Math.max(0, Math.round(requestedFlakes))
   const r = rng(seed)
   const group = new Group()
   group.name = 'runek:rain'

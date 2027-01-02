@@ -86,6 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `Rain` rounds and clamps streak, splash and snowflake counts to whole
+  nonnegative particles, keeping geometry allocations and frame draw counts
+  in agreement.
 - `Clouds`, `Flowers` and `Grass` round fractional counts to whole items and
   clamp negative counts to zero, so the generated items and mesh allocations agree.
 - The workshop's `?src=` accepts a relative address such as `/my.world.json`,

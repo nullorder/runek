@@ -9415,15 +9415,15 @@
         },
         "streaks": {
           "type": "number",
-          "description": "Streaks in the air around the camera when it rains its hardest. Lighter rain draws fewer."
+          "description": "Number of streaks in the air around the camera when it rains its hardest. Rounded to a whole number, minimum 0. Lighter rain draws fewer."
         },
         "splashes": {
           "type": "number",
-          "description": "Splashes on the ground around the camera in the heaviest rain, 0 for none."
+          "description": "Number of splashes on the ground around the camera in the heaviest rain. Rounded to a whole number, minimum 0."
         },
         "flakes": {
           "type": "number",
-          "description": "Snowflakes in the air around the camera when it snows its hardest, 0 for none."
+          "description": "Number of snowflakes in the air around the camera when it snows its hardest. Rounded to a whole number, minimum 0."
         },
         "ripples": {
           "type": "boolean",

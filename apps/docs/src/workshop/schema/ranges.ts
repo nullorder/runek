@@ -12,6 +12,7 @@ export const RANGES: Record<string, Record<string, [number, number, number]>> = 
     shore: [0, 20, 0.5],
   },
   Grass: { count: [0, 6000, 50], sway: [0, 3, 0.05] },
+  Rain: { streaks: [0, 8000, 1], splashes: [0, 400, 1], flakes: [0, 4000, 1] },
   Person: {
     height: [0.6, 2.2, 0.01],
     wander: [0, 12, 0.1],

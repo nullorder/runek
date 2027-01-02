@@ -7507,17 +7507,17 @@
       },
       "streaks": {
         "type": "number",
-        "doc": "Streaks in the air around the camera when it rains its hardest. Lighter rain draws fewer.",
+        "doc": "Number of streaks in the air around the camera when it rains its hardest. Rounded to a whole number, minimum 0. Lighter rain draws fewer.",
         "optional": true
       },
       "splashes": {
         "type": "number",
-        "doc": "Splashes on the ground around the camera in the heaviest rain, 0 for none.",
+        "doc": "Number of splashes on the ground around the camera in the heaviest rain. Rounded to a whole number, minimum 0.",
         "optional": true
       },
       "flakes": {
         "type": "number",
-        "doc": "Snowflakes in the air around the camera when it snows its hardest, 0 for none.",
+        "doc": "Number of snowflakes in the air around the camera when it snows its hardest. Rounded to a whole number, minimum 0.",
         "optional": true
       },
       "ripples": {
