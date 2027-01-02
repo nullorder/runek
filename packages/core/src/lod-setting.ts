@@ -30,10 +30,10 @@ export function isLodSetting(value: unknown): value is LodSetting {
   return Object.entries(value).every(([k, v]) =>
     k === 'scale'
       ? typeof v === 'number' && v >= 0
-      : k === 'budget' && typeof v === 'number' && v > 0,
+      : k === 'budget' && typeof v === 'number' && Number.isInteger(v) && v > 0,
   )
 }
 
 /** How a bad `lod` setting is described to an author. */
 export const LOD_SETTING_HINT =
-  'Lod is a number (0 or more) or { "scale" (0 or more), "budget" (a number over 0) }.'
+  'Lod is a number (0 or more) or { "scale" (0 or more), "budget" (a whole number over 0) }. '

@@ -2,6 +2,7 @@ import { Object3D, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import type { LodTier } from './build'
 import { LOD_EVERY, type LodSubject, LodTracker } from './lod'
+import { isLodSetting } from './lod-setting'
 
 function subject(x: number, spec = { simple: 10, none: 40 }) {
   const object = new Object3D()
@@ -58,6 +59,15 @@ describe('LodTracker', () => {
     expect(all.map(({ s }) => s.tier)).toEqual(['simple', 'full', 'full', 'simple'])
   })
 
+  it('rounds a fractional full-detail budget down', () => {
+    const tracker = new LodTracker()
+    tracker.options = { scale: 1, budget: 1.5 }
+    const all = [1, 2, 3].map((x) => subject(x))
+    for (const { s } of all) tracker.add(s)
+    tracker.update(new Vector3(), LOD_EVERY)
+    expect(all.map(({ s }) => s.tier)).toEqual(['full', 'simple', 'simple'])
+  })
+
   it('leaves subjects in a hidden zone alone', () => {
     const tracker = new LodTracker()
     const far = subject(100)
@@ -66,5 +76,13 @@ describe('LodTracker', () => {
     const zones = { active: true, sees: (id: string) => id !== 'vault' }
     tracker.update(new Vector3(), LOD_EVERY, zones as never)
     expect(far.s.tier).toBe('full')
+  })
+})
+
+describe('isLodSetting', () => {
+  it('accepts whole-number budgets only', () => {
+    expect(isLodSetting({ budget: 2 })).toBe(true)
+    expect(isLodSetting({ budget: 1.5 })).toBe(false)
+    expect(isLodSetting({ budget: 0.5 })).toBe(false)
   })
 })

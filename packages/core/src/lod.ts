@@ -74,9 +74,10 @@ export class LodTracker {
       next.set(s, tier)
       if (tier === 'full' && s.spec.simple !== undefined) full.push(s)
     }
-    if (full.length > this.options.budget) {
+    const budget = Math.floor(this.options.budget)
+    if (full.length > budget) {
       full.sort((a, b) => a.distance - b.distance)
-      for (let k = this.options.budget; k < full.length; k++) next.set(full[k], 'simple')
+      for (let k = budget; k < full.length; k++) next.set(full[k], 'simple')
     }
     for (const [s, tier] of next) {
       if (tier === s.tier) continue

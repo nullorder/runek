@@ -211,9 +211,10 @@ export function streamTiers(
     tiers.set(i, tier)
     if (tier === 'full' && spec?.simple !== undefined) full.push({ i, d })
   }
-  if (full.length > budget) {
+  const fullBudget = Math.floor(budget)
+  if (full.length > fullBudget) {
     full.sort((a, b) => a.d - b.d || a.i - b.i)
-    for (let k = budget; k < full.length; k++) tiers.set(full[k].i, 'simple')
+    for (let k = fullBudget; k < full.length; k++) tiers.set(full[k].i, 'simple')
   }
   return tiers
 }
