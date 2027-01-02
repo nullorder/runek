@@ -86,6 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `runek diff` and `runek update` report unresolved conflict markers from an
+  earlier update and exit 1. Resolve them before updating again; the files
+  and lock stay unchanged unless you explicitly pass `--overwrite`.
 - `Clouds`, `Flowers` and `Grass` round fractional counts to whole items and
   clamp negative counts to zero, so the generated items and mesh allocations agree.
 - Lamps stay lit in development when React StrictMode remounts the light pool after a world suspends.

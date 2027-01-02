@@ -37,6 +37,7 @@ import {
   type ProjectPlan,
   planProject,
   summarize,
+  unresolvedConflicts,
 } from './update.ts'
 import {
   buildReport,
@@ -385,9 +386,20 @@ function printPlans(planned: Planned): void {
     console.log(`  ${green('+')} adds ${planned.adds.join(', ')} ${dim('(new dependencies)')}`)
 }
 
+function reportUnresolved(planned: Planned): boolean {
+  const unresolved = unresolvedConflicts(planned.plans)
+  if (!unresolved.length) return false
+  console.error(red(`${unresolved.length} file(s) with unresolved conflict markers:`))
+  for (const path of unresolved) console.error(`  ${planned.dir}/${path}`)
+  console.error('Resolve these markers before updating.')
+  process.exitCode = 1
+  return true
+}
+
 async function diff(names: string[], opts: Options): Promise<void> {
   if (opts.local && opts.upstream) throw new Error('pass --local or --upstream, not both')
   const planned = await planFor(names, opts)
+  const unresolved = reportUnresolved(planned)
   if (opts['exit-code'] && hasPending(planned)) process.exitCode = 1
   if (opts.json) {
     printJson(summarize(planned.registry, planned))
@@ -395,6 +407,7 @@ async function diff(names: string[], opts: Options): Promise<void> {
   }
   if (names.length === 0 && !opts.local && !opts.upstream) {
     printPlans(planned)
+    if (unresolved) return
     console.log(
       hasPending(planned)
         ? dim('\n"runek diff <name>" shows the changes; "runek update" applies them')
@@ -448,6 +461,7 @@ function colorDiff(text: string): string {
 
 async function update(names: string[], opts: Options): Promise<void> {
   const planned = await planFor(names, opts)
+  if (reportUnresolved(planned)) return
   const { registry } = planned
   const core = registry.core?.version
   const crossing = Boolean(core && registry.version && !sameReleaseLine(core, registry.version))

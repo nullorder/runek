@@ -56,10 +56,10 @@ registry 0.19.1 (--core latest)
 | `update` | The registry changed the component and you didn't. |
 | `edited` | You changed it and the registry didn't. |
 | `merge` | Both changed it, on different lines: `update` combines them. |
-| `conflict` | Both changed the same lines. |
+| `conflict` | Both changed the same lines, or a previous update left unresolved conflict markers. |
 | `removed` | The release no longer has this component; your files stay. |
 
-With names, it prints the unified diff `update` would apply to each file. `--local` shows your own edits instead (the release you installed → your file), `--upstream` the registry's (that release → the new one). `--json` gives the table as data; `--exit-code` exits 1 when an update would change anything, for CI.
+With names, it prints the unified diff `update` would apply to each file. `--local` shows your own edits instead (the release you installed → your file), `--upstream` the registry's (that release → the new one). `--json` gives the table as data; `--exit-code` exits 1 when an update would change anything, for CI. Existing unresolved conflict markers are reported and exit 1 even without that option.
 
 It targets the release matching your installed `@runek/core`, like every command; `--core latest` previews an upgrade.
 
@@ -79,7 +79,7 @@ Re-pulls components and keeps your edits: each file is merged three ways, betwee
 >>>>>>> registry 0.19.1
 ```
 
-A conflicted file won't compile until you pick, and `update` lists them and exits 1. Files a release adds are written, files it drops stay as yours, new registry dependencies are added, and the npm dependencies are installed as `add` does. `runek.lock.json` then points at the new release.
+A conflicted file won't compile until you pick, and `update` lists them and exits 1. Files a release adds are written, files it drops stay as yours, new registry dependencies are added, and the npm dependencies are installed as `add` does. `runek.lock.json` then points at the new release. If a later update still finds those markers, it exits 1 before writing files, advancing the lock, or installing dependencies. Resolve the markers first, or use `--overwrite` if you intend to discard your edits.
 
 - **The usual upgrade** is `update --core latest`: it moves every component and `@runek/core` together. Or bump `@runek/core` yourself and run `update`.
 - **Moving to a new release line** (0.19 → 0.20) updates every component: naming only some is refused, since the others would be left on an API the new core may have changed (`--force` does it anyway). Within a line, name what you like.

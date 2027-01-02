@@ -19,7 +19,7 @@ If the `runek` MCP tools are available (`search_components`, `get_component`, `v
 4. **Check.** `npx @runek/cli validate world.json` (unknown types and props, wrong value types, with suggestions), then `npx @runek/cli check-world world.json --fix` (snaps buried or floating nodes to the ground). Both accept `--json` and `--strict`. Fix every reported issue before moving on.
 5. **Preview.** `npx @runek/cli preview world.json` prints a workshop link with the world loaded, for a person to walk and tune.
 
-To update components, run `npx @runek/cli diff` (or `outdated` over MCP) to see what changed, then `npx @runek/cli update` (`--core latest` to upgrade `@runek/core` too; ask the user first). It merges the registry's changes with edits made to the component files. Resolve any `<<<<<<< yours` / `>>>>>>> registry` conflict markers it reports, then typecheck. Never re-add components with `--overwrite` to upgrade: that drops the edits.
+To update components, run `npx @runek/cli diff` (or `outdated` over MCP) to see what changed, then `npx @runek/cli update` (`--core latest` to upgrade `@runek/core` too; ask the user first). It merges the registry's changes with edits made to the component files. Resolve any `<<<<<<< yours` / `>>>>>>> registry` conflict markers it reports before updating again; existing unresolved markers cause `diff` and `update` to exit 1. Then typecheck. Never re-add components with `--overwrite` to upgrade: that drops the edits.
 
 ## World format
 
