@@ -19,13 +19,13 @@ Pulls `@runek/core@^0.20.0`, `three@^0.184.0`.
 ```tsx
 import { LightRig } from './runek/LightRig'
 
-<LightRig position={[0, 0, 0]} />
+<LightRig />
 ```
 
 Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 
 ```json
-{ "type": "LightRig", "props": { "position": [0, 0, 0] } }
+{ "type": "LightRig", "props": {} }
 ```
 
 ## Props

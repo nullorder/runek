@@ -15,8 +15,8 @@ Procedural variety in Runek is **deterministic**: a component's randomness comes
 import { rng } from '@runek/core'
 
 const next = rng(42)
-next() // 0.37… — and always the same first value for seed 42
-next() // 0.81…
+next() // 0.1007… — and always the same first value for seed 42
+next() // 0.9236…
 ```
 
 ## Helpers

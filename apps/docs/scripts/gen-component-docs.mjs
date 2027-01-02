@@ -37,8 +37,13 @@ for (const item of components) {
   const hasSeed = Boolean(component?.seeded)
   const deps = [...manifest.registryDependencies, ...manifest.dependencies]
 
-  const props = { position: [0, 0, 0], ...item.example, ...(hasSeed ? { seed: 1 } : {}) }
-  const usage = `<${item.title} ${Object.entries(props).map(jsxProp).join(' ')} />`
+  const takesPosition = !component || 'position' in component.props
+  const props = {
+    ...(takesPosition ? { position: [0, 0, 0] } : {}),
+    ...item.example,
+    ...(hasSeed ? { seed: 1 } : {}),
+  }
+  const usage = `<${[item.title, ...Object.entries(props).map(jsxProp)].join(' ')} />`
   const node = inline({ type: item.title, props })
 
   const body = `---

@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { Light } from 'three'
 import { WorldContext } from './context'
 import { type LightEmitter, LightPool, LightPoolContext } from './light'
@@ -28,27 +28,28 @@ export function LightBudget({
   const gl = useThree((s) => s.gl)
   const tiled = useTiledLighting(gl, point ?? TILED_POINTS)
   const emitters = useMemo(() => new Set<LightEmitter>(), [])
-  const pool = useMemo(
-    () =>
-      tiled
-        ? new LightPool(emitters, { point: point ?? TILED_POINTS, spot }, 'direct')
-        : new LightPool(emitters, { point: point ?? 6, spot }),
-    [emitters, point, spot, tiled],
-  )
-
+  const pool = useRef<LightPool | null>(null)
   const zones = useContext(WorldContext).zones ?? null
-  pool.zones = zones
 
   useEffect(() => {
-    scene.add(pool.root)
+    const lights = tiled
+      ? new LightPool(emitters, { point: point ?? TILED_POINTS, spot }, 'direct')
+      : new LightPool(emitters, { point: point ?? 6, spot })
+    pool.current = lights
+    scene.add(lights.root)
     return () => {
-      scene.remove(pool.root)
-      pool.dispose()
+      pool.current = null
+      scene.remove(lights.root)
+      lights.dispose()
     }
-  }, [scene, pool])
+  }, [scene, emitters, point, spot, tiled])
 
-  // A long hitch shouldn't snap a fade; a tenth of a second is plenty to keep moving.
-  useFrame(({ camera }, dt) => pool.update(camera, Math.min(dt, 0.1)))
+  useFrame(({ camera }, dt) => {
+    if (!pool.current) return
+    pool.current.zones = zones
+    // A long hitch shouldn't snap a fade; a tenth of a second is plenty to keep moving.
+    pool.current.update(camera, Math.min(dt, 0.1))
+  })
 
   return <LightPoolContext.Provider value={emitters}>{children}</LightPoolContext.Provider>
 }

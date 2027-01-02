@@ -34,7 +34,7 @@ Or as a node in a world file ([worlds as data](/docs/worlds-as-data)):
 |---|---|---|---|
 | `position` | `[x, y, z]` | `[0, 0, 0]` | Position [x, y, z] in units (1 unit = 1 m, Y-up). |
 | `rotation` | `[x, y, z]` | `[0, 0, 0]` | Euler rotation [x, y, z] in radians. |
-| `count` | `number` | `8` | Number of clouds. |
+| `count` | `number` | `8` | Number of clouds (rounded to the nearest whole number, at least zero). |
 | `area` | `[number, number]` | `[80, 80]` | Spread `[width, depth]`, in units. |
 | `height` | `number` | `24` | Height above the origin, in units. |
 | `drift` | `number` | `0.6` | Drift speed along +X, in units/sec (0 holds still). |

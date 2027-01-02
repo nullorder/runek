@@ -86,6 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `Clouds`, `Flowers` and `Grass` round fractional counts to whole items and
+  clamp negative counts to zero, so the generated items and mesh allocations agree.
+- Lamps stay lit in development when React StrictMode remounts the light pool after a world suspends.
 - The "About this world" panel in `WorldRenderer` and `WorldEditor` is now the
   browser's own modal dialog: focus moves into it, Tab can't reach the page
   behind, and closing it puts focus back on the button. The world takes no
